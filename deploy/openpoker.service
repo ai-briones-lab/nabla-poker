@@ -1,0 +1,15 @@
+[Unit]
+Description=Open Poker
+After=network.target
+
+[Service]
+WorkingDirectory=@DIR@
+ExecStart=@DIR@/.venv/bin/python run.py
+Restart=on-failure
+RestartSec=3
+# Lets running hands finish cleanly: chips on the tables are returned on shutdown.
+KillSignal=SIGINT
+TimeoutStopSec=15
+
+[Install]
+WantedBy=default.target

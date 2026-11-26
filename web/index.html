@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0a0e13">
+  <meta name="description" content="Open Poker — free, open-source Texas hold'em with friends. Live tables, hand replayer and statistics.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Open Poker</title>
+  <link rel="icon" href="/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/img/icon-180.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/table.css">
+  <link rel="stylesheet" href="/css/pages.css">
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="suit-h" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></symbol>
+      <symbol id="suit-d" viewBox="0 0 24 24"><path d="M12 1.8 19.6 12 12 22.2 4.4 12z"/></symbol>
+      <symbol id="suit-s" viewBox="0 0 24 24"><path d="M12 2C9 6.5 3.5 9.6 3.5 14.2c0 2.6 2 4.5 4.4 4.5 1.3 0 2.5-.6 3.3-1.5-.2 1.9-.9 3.4-2 4.8h5.6c-1.1-1.4-1.8-2.9-2-4.8.8.9 2 1.5 3.3 1.5 2.4 0 4.4-1.9 4.4-4.5C20.5 9.6 15 6.500 12 2z"/></symbol>
+      <symbol id="suit-c" viewBox="0 0 24 24"><circle cx="12" cy="6.9" r="4.4"/><circle cx="6.6" cy="13.8" r="4.4"/><circle cx="17.4" cy="13.8" r="4.4"/><path d="M12 10.5c.2 4.600-.7 8.400-2.700 11.500h5.400c-2-3.100-2.900-6.900-2.700-11.500z"/><circle cx="12" cy="12" r="2.600"/></symbol>
+    </defs>
+  </svg>
+  <div id="app"></div>
+  <div id="overlays"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript>Open Poker needs JavaScript.</noscript>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

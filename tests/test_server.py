@@ -1,0 +1,155 @@
+import json
+import threading
+
+from starlette.testclient import TestClient
+
+import time
+
+from conftest import User
+
+
+def test_register_login_logout(client, app):
+    r = client.post("/api/register", json={"username": "alice", "password": "secret1"})
+    assert r.json()["user"]["chips"] == 10000
+    assert client.get("/api/me").json()["user"]["username"] == "alice"
+    assert client.post("/api/register", json={"username": "ALICE", "password": "secret1"}).status_code == 400
+    assert client.post("/api/register", json={"username": "x", "password": "secret1"}).status_code == 400
+    client.post("/api/logout")
+    assert client.get("/api/me").json()["user"] is None
+    assert client.post("/api/login", json={"username": "alice", "password": "nope"}).status_code == 401
+    assert client.post("/api/login", json={"username": "Alice", "password": "secret1"}).status_code == 200
+    stored = app.state.db.execute("SELECT pw_hash FROM users").fetchone()[0]
+    assert stored.startswith("scrypt$") and "secret1" not in stored
+
+
+def test_api_requires_login(client):
+    assert client.get("/api/hands").status_code == 401
+    assert client.post("/api/tables", json={"name": "Nope"}).status_code == 401
+    assert client.get("/api/tables").status_code == 200
+
+
+def test_create_and_delete_table(client, app):
+    alice = User(client, "alice")
+    bob = User(client, "bob")
+    r = alice.post("/api/tables", json={"name": "Friday Night", "max_players": 4, "big_blind": 20})
+    table_id = r.json()["id"]
+    assert alice.post("/api/tables", json={"name": "friday night"}).status_code == 400
+    assert any(t["name"] == "Friday Night" for t in client.get("/api/tables").json()["tables"])
+    assert bob.delete(f"/api/tables/{table_id}").status_code == 400
+    assert alice.delete(f"/api/tables/{table_id}").status_code == 200
+
+
+def recv_until(ws, predicate, limit=3000):
+    for _ in range(limit):
+        msg = json.loads(ws.receive_text())
+        if predicate(msg):
+            return msg
+    raise AssertionError("expected message never arrived")
+
+
+def play_passively(ws, hands):
+    """Check or call every decision until `hands` hands are finished. Returns the last state."""
+    done, last_no, state = 0, None, None
+    while done < hands:
+        msg = json.loads(ws.receive_text())
+        if msg["t"] not in ("state", "hello"):
+            continue
+        state = msg["s"]
+        hand = state["hand"]
+        if hand and hand["over"] and hand["no"] != last_no:
+            last_no = hand["no"]
+            done += 1
+        legal = state["me"] and state["me"]["legal"]
+        if legal:
+            ws.send_text(json.dumps({"a": "act", "action": "check" if legal["can_check"] else "call"}))
+    return state
+
+
+def test_play_hands_against_bots_and_history(client, app):
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        hello = json.loads(ws.receive_text())
+        assert hello["t"] == "hello" and hello["s"]["me"]["seat"] is None
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.min_buy_in}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 2}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 3}))
+        state = play_passively(ws, 6)
+        # other players' hole cards never reach the client unless they were shown
+        for seat in state["seats"]:
+            if seat and seat["in_hand"] and seat["uid"] < 0 and seat.get("cards"):
+                assert seat["cards"] == ["??", "??"] or seat["hand_name"] or state["hand"]["runout"] \
+                    or not seat["folded"]
+        ws.send_text(json.dumps({"a": "stand"}))
+        recv_until(ws, lambda m: m["t"] == "left")
+    deadline = time.time() + 5
+    while table.playing and time.time() < deadline:
+        time.sleep(0.02)   # the bots finish the hand alice walked away from
+
+    # chips are conserved between bankroll and tables
+    me = alice.get("/api/me").json()["user"]
+    assert me["on_tables"] == 0
+    listing = alice.get("/api/hands?ds=live").json()
+    assert listing["total"] >= 6
+    profit = app.state.db.execute(
+        "SELECT SUM(ph.profit) FROM players_hands ph JOIN players p ON p.id = ph.player_id "
+        "WHERE p.name = 'alice'").fetchone()[0]
+    assert me["chips"] == 10000 + profit
+
+    hand_id = listing["hands"][0]["id"]
+    ohh = alice.get(f"/api/hands/live/{hand_id}").json()["ohh"]
+    assert ohh["hero_player_id"] == me["id"]
+    for rnd in ohh["rounds"]:
+        for action in rnd["actions"]:
+            if action["action"] == "Dealt Cards" and action["player_id"] != me["id"]:
+                assert "cards" not in action
+
+    stats = alice.get("/api/stats?ds=live").json()
+    assert stats["summary"]["hands"] >= 6 and stats["matrix"] is not None
+    bot = next(p["name"] for p in alice.get("/api/players?ds=live").json()["players"] if p["is_bot"])
+    assert alice.get(f"/api/stats?ds=live&name={bot}").json()["matrix"] is None
+
+    # somebody who did not play the hand cannot read it
+    bob = User(client, "bob")
+    assert bob.get(f"/api/hands/live/{hand_id}").status_code == 404
+
+
+def test_two_humans_and_chip_conservation(client, app):
+    alice, bob = User(client, "alice"), User(client, "bob")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as wa, \
+            bob.websocket_connect(f"/ws/table/{table_id}") as wb:
+        wa.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.max_buy_in}))
+        wb.send_text(json.dumps({"a": "sit", "seat": 1, "buy_in": table.max_buy_in}))
+        wb.send_text(json.dumps({"a": "sit", "seat": 2, "buy_in": table.max_buy_in}))
+        assert recv_until(wb, lambda m: m["t"] == "error")["msg"].startswith("You are already")
+        # play until alice has acted in a few hands; bob auto-plays from his own socket
+        import threading
+        t = threading.Thread(target=play_passively, args=(wb, 3))
+        t.start()
+        play_passively(wa, 3)
+        t.join(timeout=20)
+        wa.send_text(json.dumps({"a": "stand"}))
+        recv_until(wa, lambda m: m["t"] == "left")
+        wb.send_text(json.dumps({"a": "stand"}))
+        recv_until(wb, lambda m: m["t"] == "left")
+    total = app.state.db.execute("SELECT SUM(chips) FROM users").fetchone()[0]
+    assert total == 20000
+    assert app.state.db.execute("SELECT COUNT(*) FROM table_stacks").fetchone()[0] == 0
+
+
+def test_restart_returns_table_chips(tmp_path, fast):
+    from openpoker.server import create_app
+    app = create_app(db_path=tmp_path / "t.db", library_dir=tmp_path / "lib")
+    with TestClient(app) as client:
+        alice = User(client, "alice")
+        table_id = client.get("/api/tables").json()["tables"][0]["id"]
+        with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+            ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": 400}))
+            recv_until(ws, lambda m: m["t"] == "state" and m["s"]["me"]["seat"] == 0)
+            assert alice.get("/api/me").json()["user"]["chips"] == 9600
+    # the lifespan shutdown closes the tables and hands the chips back
+    app2 = create_app(db_path=tmp_path / "t.db", library_dir=tmp_path / "lib")
+    assert app2.state.db.execute("SELECT chips FROM users").fetchone()[0] == 10000
