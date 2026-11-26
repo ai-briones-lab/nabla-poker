@@ -1,7 +1,7 @@
 {
-  "name": "Open Poker",
-  "short_name": "Open Poker",
-  "description": "Free, open-source Texas hold'em with friends.",
+  "name": "Nabla Poker",
+  "short_name": "Nabla Poker",
+  "description": "Free, open-source Texas hold'em with friends, played for nabla dollars.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",

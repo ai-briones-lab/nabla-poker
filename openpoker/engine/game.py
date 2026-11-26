@@ -443,7 +443,7 @@ class Hand:
 
     # ------------------------------------------------------------------ export
 
-    def to_ohh(self, site_name: str = "Open Poker") -> dict:
+    def to_ohh(self, site_name: str = "Nabla Poker") -> dict:
         """The finished hand in Open Hand History format (hh-specs.handhistory.org)."""
         pots = []
         for i, pot in enumerate(self._final_pots):

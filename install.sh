@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up Open Poker in this directory: virtual environment, dependencies and,
+# Sets up Nabla Poker in this directory: virtual environment, dependencies and,
 # optionally, a systemd user service.   Usage: ./install.sh
 set -euo pipefail
 cd "$(dirname "$0")"

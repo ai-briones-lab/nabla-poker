@@ -48,7 +48,7 @@ export class TableView {
     this.board = [];
     this.geo = null;
 
-    this.felt = h('div', { class: 'tv-felt' }, h('div', { class: 'tv-felt-in' }, h('div', { class: 'tv-mark' }, icon('logo'), h('span', null, 'OPEN POKER'))));
+    this.felt = h('div', { class: 'tv-felt' }, h('div', { class: 'tv-felt-in' }, h('div', { class: 'tv-mark' }, icon('logo'), h('span', null, 'NABLA POKER'))));
     this.potEl = h('div', { class: 'tv-pot num', hidden: true });
     this.boardEl = h('div', { class: 'tv-board' });
     this.sideEl = h('div', { class: 'tv-side num' });

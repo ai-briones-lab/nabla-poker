@@ -83,7 +83,7 @@ class Hub:
             cur = self.db.execute("UPDATE users SET chips = chips - ? WHERE id = ? AND chips >= ?",
                                   (amount, uid, amount))
             if cur.rowcount != 1:
-                raise TableError("You do not have enough chips")
+                raise TableError("You do not have enough nabla dollars")
             self.db.execute(
                 "INSERT INTO table_stacks (room_id, user_id, stack) VALUES (?, ?, ?) "
                 "ON CONFLICT (room_id, user_id) DO UPDATE SET stack = stack + excluded.stack",
@@ -101,7 +101,7 @@ class Hub:
         on_tables = self.db.execute("SELECT COALESCE(SUM(stack), 0) FROM table_stacks WHERE user_id = ?",
                                     (uid,)).fetchone()[0]
         if row["chips"] + on_tables >= config.REFILL_BELOW:
-            raise TableError(f"Refills are for players with fewer than {config.REFILL_BELOW} chips")
+            raise TableError(f"Refills are for players with fewer than ∇{config.REFILL_BELOW:,}")
         wait = row["last_refill"] + config.REFILL_COOLDOWN - int(time.time())
         if wait > 0:
             raise TableError(f"Next refill available in {wait // 60 + 1} min")

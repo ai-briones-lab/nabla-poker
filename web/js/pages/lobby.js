@@ -1,4 +1,4 @@
-import { h, icon, mount, chips, avatar } from '../dom.js';
+import { h, icon, mount, chips, money, avatar } from '../dom.js';
 import { api, Socket } from '../api.js';
 import { store } from '../store.js';
 import { modal, modalHead, toast, requireLogin, authDialog } from '../ui.js';
@@ -27,7 +27,7 @@ function tableCard(table) {
       h('div', { class: 'tc-title' }, h('h3', null, table.name),
         table.playing ? h('span', { class: 'pill live' }, 'Playing') : h('span', { class: 'pill' }, table.players.length ? 'Waiting' : 'Empty')),
       h('div', { class: 'tc-meta' },
-        h('span', { class: 'stakes num' }, `${chips(table.sb)} / ${chips(table.bb)}`),
+        h('span', { class: 'stakes num' }, `${money(table.sb)} / ${money(table.bb)}`),
         h('span', null, "No-Limit Hold'em"),
         table.owner && h('span', null, `by ${table.owner}`)),
       h('div', { class: 'tc-foot' },
@@ -35,7 +35,7 @@ function tableCard(table) {
           table.players.slice(0, 6).map((p) => avatar(p.name, { bot: p.bot })),
           table.players.length > 6 && h('span', { class: 'more' }, `+${table.players.length - 6}`),
           !table.players.length && h('span', { class: 'muted' }, 'Open seats')),
-        h('span', { class: 'buyin num' }, h('span', { class: 'chip-ico' }), `${chips(table.min_buy_in)} – ${chips(table.max_buy_in)}`))),
+        h('span', { class: 'buyin num' }, h('span', { class: 'chip-ico' }), `${money(table.min_buy_in)} – ${money(table.max_buy_in)}`))),
     h('span', { class: `btn ${full ? '' : 'primary'} sm tc-join` }, full ? 'Watch' : 'Join'));
 }
 
@@ -123,7 +123,7 @@ export default function lobby(root) {
       h('div', { class: 'hero-text' },
         h('span', { class: 'pill gold' }, 'Free · Open source · No rake'),
         h('h1', null, 'Poker night,', h('br'), h('em', null, 'anywhere.')),
-        h('p', null, "Texas hold'em with your friends in the browser. Every hand is saved, replayable and analysed."),
+        h('p', null, "Texas hold'em with your friends in the browser, played for nabla dollars. Every hand is saved, replayable and analysed."),
         h('div', { class: 'hero-cta' },
           h('button', { class: 'btn primary lg', onclick: quickSeat }, icon('bolt'), 'Quick seat'),
           h('button', { class: 'btn lg', onclick: () => requireLogin(createTableDialog) }, icon('plus'), 'Create table')),

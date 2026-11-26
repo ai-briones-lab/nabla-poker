@@ -1,4 +1,5 @@
 // Turns an Open Hand History document into a list of table views, one per step.
+import { money } from './dom.js';
 
 const ACTS = { Fold: 'fold', Check: 'check', Call: 'call', Bet: 'bet', Raise: 'raise' };
 const num = (x) => Number(x) || 0;
@@ -68,7 +69,7 @@ export function buildFrames(doc, { revealAll = false } = {}) {
         if (act === 'fold') { p.folded = true; p.cards = p.isMe || revealAll ? p.cards : null; }
         p.allIn = !!a.is_allin || (amount > 0 && p.stack <= 0);
         p.last = p.allIn ? 'allin' : act;
-        const text = act === 'fold' ? 'folds' : act === 'check' ? 'checks' : act === 'call' ? `calls ${amount}` : act === 'bet' ? `bets ${amount}` : `raises to ${p.bet}`;
+        const text = act === 'fold' ? 'folds' : act === 'check' ? 'checks' : act === 'call' ? `calls ${money(amount)}` : act === 'bet' ? `bets ${money(amount)}` : `raises to ${money(p.bet)}`;
         snap(`${p.name} ${text}${p.allIn ? ' (all-in)' : ''}`, { k: 'action', seat: idx(a.player_id), act }, { street });
       }
     }
@@ -96,7 +97,7 @@ export function buildFrames(doc, { revealAll = false } = {}) {
     if (n && p.cards && p.cards[0] !== '??') { p.handName = n.name; if (p.win && n.best) { p.best = n.best; highlight.push(...n.best); } }
   }
   const winners = seats.filter((p) => p && p.win > 0);
-  snap(winners.map((p) => `${p.name} wins ${p.win}`).join(' · ') || 'Hand over', { k: 'win', wins },
+  snap(winners.map((p) => `${p.name} wins ${money(p.win)}`).join(' · ') || 'Hand over', { k: 'win', wins },
     { over: true, highlight: highlight.length ? highlight : null, street: 'Result' });
   return frames;
 }

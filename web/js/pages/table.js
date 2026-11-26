@@ -1,5 +1,5 @@
 // A live poker table.
-import { h, icon, mount, chips, compact, avatar } from '../dom.js';
+import { h, icon, mount, chips, money, compact, avatar } from '../dom.js';
 import { api, Socket } from '../api.js';
 import { store } from '../store.js';
 import { modal, modalHead, menu, toast, authDialog, confirmDialog } from '../ui.js';
@@ -77,7 +77,7 @@ export default function tablePage(root, { params, query }) {
       if ((!panelOpen || panelTab !== 'chat') && !msg.system) { unread++; drawBadge(); }
       drawFeed();
     } else if (msg.t === 'error') toast(msg.msg, 'error');
-    else if (msg.t === 'left') { toast(`You left the table with ${chips(msg.chips)} chips`); store.refresh(); }
+    else if (msg.t === 'left') { toast(`You left the table with ${money(msg.chips)}`); store.refresh(); }
     else if (msg.t === 'closed') { toast('This table was closed'); navigate('#/'); }
   }
 
@@ -86,8 +86,8 @@ export default function tablePage(root, { params, query }) {
     s = state;
     if (s.me) store.setChips(s.me.bankroll);
     if (!prev || prev.name !== s.name) {
-      mount(title, h('b', null, s.name), h('span', { class: 'num' }, `No-Limit Hold'em · ${chips(s.sb)} / ${chips(s.bb)}`));
-      document.title = `${s.name} · Open Poker`;
+      mount(title, h('b', null, s.name), h('span', { class: 'num' }, `No-Limit Hold'em · ${money(s.sb)} / ${money(s.bb)}`));
+      document.title = `${s.name} · Nabla Poker`;
     }
     if (ev) logEvent(ev);
     tv.setView(toView(s), ev);
@@ -101,10 +101,10 @@ export default function tablePage(root, { params, query }) {
         pre = null;
         play('turn');
         if (navigator.vibrate) navigator.vibrate(60);
-        if (document.hidden) document.title = '▶ Your turn! · Open Poker';
+        if (document.hidden) document.title = '▶ Your turn! · Nabla Poker';
       }
     }
-    if (!legal && document.title.startsWith('▶')) document.title = `${s.name} · Open Poker`;
+    if (!legal && document.title.startsWith('▶')) document.title = `${s.name} · Nabla Poker`;
     wasMyTurn = !!legal;
     if (prev && s.hand && (!prev.hand || prev.hand.no !== s.hand.no)) pre = null;
     drawBar();
@@ -149,7 +149,7 @@ export default function tablePage(root, { params, query }) {
     } else if (!seat) {
       info.append(s.seats.some((p) => !p) ? 'Pick an open seat to join the table' : 'The table is full — you are watching');
     } else if (seat.sitting_out) {
-      if (seat.stack + (me.pending_topup || 0) <= 0) info.append(h('span', null, 'You are out of chips'), h('button', { class: 'btn gold', onclick: topUpDialog }, icon('coins'), 'Add chips'));
+      if (seat.stack + (me.pending_topup || 0) <= 0) info.append(h('span', null, 'You are out of nabla dollars'), h('button', { class: 'btn gold', onclick: topUpDialog }, icon('coins'), 'Top up'));
       else info.append(h('span', null, 'You are sitting out'), h('button', { class: 'btn primary', onclick: () => send({ a: 'sitout', value: false }) }, "I'm back"));
     } else if (s.hand && !s.hand.over && seat.in_hand && !seat.folded && !seat.all_in) {
       const toCall = Math.max(0, s.hand.current_bet - seat.bet);
@@ -261,7 +261,7 @@ export default function tablePage(root, { params, query }) {
       const out = h('div', { class: 'buyin-amount num' });
       const range = h('input', { type: 'range', min, max, step: Math.max(1, s.bb), value });
       const sync = () => {
-        out.textContent = chips(+range.value);
+        out.textContent = money(+range.value);
         range.style.setProperty('--fill', `${max === min ? 100 : ((range.value - min) / (max - min)) * 100}%`);
       };
       range.oninput = sync;
@@ -270,7 +270,7 @@ export default function tablePage(root, { params, query }) {
       return [
         modalHead(titleText, sub, close),
         h('div', { class: 'stack' }, out, range,
-          h('div', { class: 'buyin-range num' }, h('span', null, chips(min)), h('span', null, `${Math.round(range.value / s.bb)} BB`), h('span', null, chips(max))),
+          h('div', { class: 'buyin-range num' }, h('span', null, money(min)), h('span', null, `${Math.round(range.value / s.bb)} BB`), h('span', null, money(max))),
           h('div', { class: 'seg', style: { justifySelf: 'center' } }, quick.map(([label, v]) => h('button', { type: 'button', onclick: () => { range.value = v; sync(); } }, label))),
           h('button', { class: 'btn primary lg block', onclick: () => { onConfirm(+range.value); close(); } }, confirm)),
       ];
@@ -279,11 +279,11 @@ export default function tablePage(root, { params, query }) {
 
   function brokeDialog(need) {
     modal((close) => [
-      modalHead('Not enough chips', `You need at least ${chips(need)} chips for this table and have ${chips(s.me.bankroll)}.`, close),
+      modalHead('Not enough nabla dollars', `You need at least ${money(need)} for this table and have ${money(s.me.bankroll)}.`, close),
       h('div', { class: 'stack' },
         h('button', { class: 'btn gold lg block', onclick: async () => {
           try { const r = await api.post('/api/refill'); store.setUser(r.user); toast('Bankroll refilled!', 'ok'); close(); } catch (err) { toast(err.message, 'error'); }
-        } }, icon('gift'), 'Get free chips'),
+        } }, icon('gift'), 'Get free nabla dollars'),
         h('a', { class: 'btn block', href: '#/', onclick: close }, 'Find a smaller table')),
     ]);
   }
@@ -293,7 +293,7 @@ export default function tablePage(root, { params, query }) {
     if (bank < s.min_buy_in) return brokeDialog(s.min_buy_in);
     const max = Math.min(s.max_buy_in, bank);
     amountDialog({
-      titleText: 'Take a seat', sub: `${s.name} · blinds ${chips(s.sb)}/${chips(s.bb)} · your bankroll ${chips(bank)}`,
+      titleText: 'Take a seat', sub: `${s.name} · blinds ${money(s.sb)}/${money(s.bb)} · your bankroll ${money(bank)}`,
       min: s.min_buy_in, max, value: Math.min(max, Math.max(s.min_buy_in, 100 * s.bb)), confirm: 'Sit down',
       onConfirm: (v) => send({ a: 'sit', seat, buy_in: v }),
     });
@@ -306,8 +306,8 @@ export default function tablePage(root, { params, query }) {
     if (room <= 0) return toast('You already have the maximum buy-in', 'error');
     if (max <= 0) return brokeDialog(s.bb);
     amountDialog({
-      titleText: 'Add chips', sub: `You can add up to ${chips(max)} chips. During a hand they arrive when it ends.`,
-      min: Math.min(max, s.bb), max, value: max, confirm: 'Add chips', onConfirm: (v) => send({ a: 'topup', amount: v }),
+      titleText: 'Top up', sub: `You can add up to ${money(max)}. During a hand it arrives when the hand ends.`,
+      min: Math.min(max, s.bb), max, value: max, confirm: 'Top up', onConfirm: (v) => send({ a: 'topup', amount: v }),
     });
   }
 
@@ -326,11 +326,11 @@ export default function tablePage(root, { params, query }) {
       return [
         h('div', { class: 'modal-head' },
           h('div', { style: { display: 'flex', gap: '14px', alignItems: 'center' } }, avatar(p.name, { bot: p.bot, class: 'big' }),
-            h('div', null, h('h2', null, p.name), h('p', { class: 'sub num' }, p.bot ? 'Computer player' : isMe ? 'That is you' : 'Player', ` · ${chips(p.stack)} chips`))),
+            h('div', null, h('h2', null, p.name), h('p', { class: 'sub num' }, p.bot ? 'Computer player' : isMe ? 'That is you' : 'Player', ` · ${money(p.stack)}`))),
           h('button', { class: 'btn ghost sm icon-only', onclick: close, 'aria-label': 'Close' }, icon('close'))),
         h('div', { class: 'stack' }, stats,
           isMe && h('div', { class: 'row' },
-            h('button', { class: 'btn gold', onclick: () => { close(); topUpDialog(); } }, icon('coins'), 'Add chips'),
+            h('button', { class: 'btn gold', onclick: () => { close(); topUpDialog(); } }, icon('coins'), 'Top up'),
             h('button', { class: 'btn', onclick: () => { send({ a: 'sitout', value: !p.sitting_out }); close(); } }, p.sitting_out ? "I'm back" : 'Sit out')),
           isMe && h('button', { class: 'btn danger block', onclick: () => { close(); leave(); } }, icon('logout'), 'Leave the table'),
           p.bot && canManage && h('button', { class: 'btn danger block', onclick: () => { send({ a: 'kickbot', seat: p.seat }); close(); } }, icon('trash'), 'Remove this bot'),
@@ -352,14 +352,14 @@ export default function tablePage(root, { params, query }) {
     const owner = store.user && (store.user.id === s.owner_id || store.user.is_admin);
     menu(anchor, [
       seat && { label: seat.sitting_out ? "I'm back" : 'Sit out next hand', icon: 'clock', onClick: () => send({ a: 'sitout', value: !seat.sitting_out }) },
-      seat && { label: 'Add chips', icon: 'coins', onClick: topUpDialog },
+      seat && { label: 'Top up', icon: 'coins', onClick: topUpDialog },
       s.allow_bots && seat && s.seats.some((p) => !p) && { label: 'Invite a bot', icon: 'bot', onClick: addBot },
       { label: 'Copy invite link', icon: 'users', onClick: () => navigator.clipboard.writeText(location.href.split('?')[0]).then(() => toast('Link copied', 'ok'), () => toast(location.href)) },
       { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(() => { tv.setView(toView(s)); drawBar(); }) },
       'sep',
       seat && { label: 'Leave the table', icon: 'logout', danger: true, onClick: leave },
       owner && { label: 'Delete this table', icon: 'trash', danger: true, onClick: async () => {
-        if (!(await confirmDialog('Delete this table?', 'Everybody gets their chips back.', 'Delete', true))) return;
+        if (!(await confirmDialog('Delete this table?', 'Everybody gets their nabla dollars back.', 'Delete', true))) return;
         try { await api.del(`/api/tables/${tableId}`); } catch (err) { toast(err.message, 'error'); }
       } },
     ]);
@@ -385,18 +385,18 @@ export default function tablePage(root, { params, query }) {
       logHand = s.hand.no;
       feed.log.push(h('div', { class: 'log head' }, `Hand #${s.hand.no}`));
     }
-    if (ev.k === 'post') logLine(name(ev.seat), ` posts the ${ev.blind === 'sb' ? 'small' : 'big'} blind ${chips(ev.amount)}`);
+    if (ev.k === 'post') logLine(name(ev.seat), ` posts the ${ev.blind === 'sb' ? 'small' : 'big'} blind ${money(ev.amount)}`);
     else if (ev.k === 'action') {
-      logLine(name(ev.seat), ` ${VERBS[ev.act]}`, ev.act === 'call' || ev.act === 'bet' ? ` ${chips(ev.act === 'call' ? ev.amount : ev.to)}` : ev.act === 'raise' ? ` ${chips(ev.to)}` : '', ev.all_in ? ' (all-in)' : '');
+      logLine(name(ev.seat), ` ${VERBS[ev.act]}`, ev.act === 'call' || ev.act === 'bet' ? ` ${money(ev.act === 'call' ? ev.amount : ev.to)}` : ev.act === 'raise' ? ` ${money(ev.to)}` : '', ev.all_in ? ' (all-in)' : '');
     } else if (ev.k === 'street') logLine(`${ev.street[0].toUpperCase()}${ev.street.slice(1)}  `, miniCards(ev.cards));
-    else if (ev.k === 'refund') logLine(`Uncalled bet of ${chips(ev.amount)} returned to `, name(ev.seat));
+    else if (ev.k === 'refund') logLine(`Uncalled bet of ${money(ev.amount)} returned to `, name(ev.seat));
     else if (ev.k === 'reveal' || ev.k === 'showdown' || ev.k === 'show') {
       for (const seat of (ev.seats || ev.shows || [ev.seat])) {
         const p = s.seats[seat];
         if (p && p.cards) logLine(name(seat), ' shows  ', miniCards(p.cards), p.hand_name ? `  ${p.hand_name}` : '');
       }
     } else if (ev.k === 'win') {
-      for (const w of ev.wins) logLine(name(w.seat), ` wins ${chips(w.amount)}`, w.hand_name ? ` with ${w.hand_name}` : '');
+      for (const w of ev.wins) logLine(name(w.seat), ` wins ${money(w.amount)}`, w.hand_name ? ` with ${w.hand_name}` : '');
     } else return;
     if (feed.log.length > 300) feed.log.splice(0, 100);
     if (panelOpen && panelTab === 'log') drawFeed();
@@ -427,6 +427,6 @@ export default function tablePage(root, { params, query }) {
     socket.close();
     tv.destroy();
     document.removeEventListener('keydown', onKey);
-    document.title = 'Open Poker';
+    document.title = 'Nabla Poker';
   };
 }

@@ -30,7 +30,7 @@ export function mount(el, ...children) {
 }
 
 const ICONS = {
-  logo: '<path d="M5 6h14L12 19z"/>',
+  logo: '<path d="M3 5h18L12 21zM8.370 7.200h9.900L13.320 16z" fill="currentColor" fill-rule="evenodd" stroke="none"/>',
   home: '<path d="M3 11 12 3l9 8"/><path d="M5 10v10h14V10"/>',
   cards: '<rect x="3" y="6" width="11" height="15" rx="2"/><path d="m10 6 1-2.500a2 2 0 0 1 2.600-1.100l6 2.300a2 2 0 0 1 1.100 2.600L17.500 16"/>',
   chart: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
@@ -78,12 +78,19 @@ export function chips(n) {
   return nf.format(Math.round(n));
 }
 
-// Compact amounts for tight spots on the table: 1,250 -> 1.25K
+// The play-money token is the nabla dollar, written with the differential operator.
+export const NABLA = '\u2207';
+
+export function money(n) {
+  return NABLA + chips(n);
+}
+
+// Compact amounts for tight spots on the table: 12,500 -> ∇12.5K
 export function compact(n) {
   const a = Math.abs(n);
-  if (a >= 1e6) return trim(n / 1e6) + 'M';
-  if (a >= 1e4) return trim(n / 1e3) + 'K';
-  return nf.format(n);
+  if (a >= 1e6) return NABLA + trim(n / 1e6) + 'M';
+  if (a >= 1e4) return NABLA + trim(n / 1e3) + 'K';
+  return NABLA + nf.format(n);
 }
 
 function trim(x) {

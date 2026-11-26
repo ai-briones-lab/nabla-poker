@@ -95,7 +95,7 @@ export function authDialog(mode = 'login', onDone) {
           const res = await api.post(mode === 'login' ? '/api/login' : '/api/register', data);
           store.setUser(res.user);
           close();
-          toast(mode === 'login' ? `Welcome back, ${res.user.username}` : `Welcome, ${res.user.username}! Here are ${res.user.chips.toLocaleString('en-US')} chips.`, 'ok');
+          toast(mode === 'login' ? `Welcome back, ${res.user.username}` : `Welcome, ${res.user.username}! Here are ${res.user.chips.toLocaleString('en-US')} nabla dollars.`, 'ok');
           if (onDone) onDone(res.user);
         } catch (err) {
           error.textContent = err.message;

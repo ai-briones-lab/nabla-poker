@@ -264,7 +264,7 @@ class Table:
             raise TableError("You are not seated")
         s = self.seats[seat]
         if amount <= 0 or s.stack + s.pending_topup + amount > self.max_buy_in:
-            raise TableError(f"You can have at most {self.max_buy_in} chips on this table")
+            raise TableError(f"You can have at most ∇{self.max_buy_in:,} on this table")
         self.hub.move_chips(uid, self.id, amount)
         in_hand = self.playing and seat in self.hand.by_seat and self.hand.by_seat[seat].uid == uid
         if in_hand:
@@ -281,7 +281,7 @@ class Table:
             raise TableError("You are not seated")
         s = self.seats[seat]
         if not value and s.stack + s.pending_topup <= 0:
-            raise TableError("Add chips before sitting back in")
+            raise TableError("Top up before sitting back in")
         s.sitting_out = value
         s.timeouts = 0
         self.broadcast()

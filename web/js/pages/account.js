@@ -1,4 +1,4 @@
-import { h, icon, mount, chips, avatar } from '../dom.js';
+import { h, icon, mount, money, avatar } from '../dom.js';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { modal, modalHead, toast, authDialog } from '../ui.js';
@@ -67,13 +67,13 @@ export default function account(root) {
           avatar(user.username, { class: 'big' }),
           h('div', null, h('h2', null, user.username), h('p', { class: 'muted' }, user.is_admin ? 'Administrator' : 'Player')),
           h('div', { class: 'acc-chips' },
-            h('div', null, h('span', null, 'Bankroll'), h('b', { class: 'num' }, h('i', { class: 'chip-ico' }), chips(user.chips))),
-            h('div', null, h('span', null, 'On tables'), h('b', { class: 'num' }, chips(user.on_tables)))),
+            h('div', null, h('span', null, 'Bankroll'), h('b', { class: 'num' }, h('i', { class: 'chip-ico' }), money(user.chips))),
+            h('div', null, h('span', null, 'On tables'), h('b', { class: 'num' }, money(user.on_tables)))),
           user.can_refill
             ? h('button', { class: 'btn gold block', onclick: async () => {
               try { const r = await api.post('/api/refill'); store.setUser(r.user); toast('Bankroll refilled!', 'ok'); } catch (err) { toast(err.message, 'error'); }
-            } }, icon('gift'), 'Get free chips')
-            : h('p', { class: 'muted', style: { fontSize: '13px' } }, 'Run out of chips? A free refill unlocks when you drop below 2,000.'),
+            } }, icon('gift'), 'Get free nabla dollars')
+            : h('p', { class: 'muted', style: { fontSize: '13px' } }, `Run out of nabla dollars? A free refill unlocks when you drop below ${money(2000)}.`),
           h('div', { class: 'row2' },
             h('button', { class: 'btn', onclick: passwordDialog }, icon('key'), 'Password'),
             h('button', { class: 'btn danger', onclick: logout }, icon('logout'), 'Log out'))),

@@ -1,5 +1,5 @@
 // Application shell and hash router.
-import { h, icon, mount, chips, avatar } from './dom.js';
+import { h, icon, mount, money, avatar } from './dom.js';
 import { store, applySettings } from './store.js';
 import { api } from './api.js';
 import { authDialog, menu, toast } from './ui.js';
@@ -38,7 +38,7 @@ function shell(name, content) {
   const user = store.user;
   const userArea = user
     ? [
-      h('a', { class: 'bankroll num', href: '#/account', title: 'Your bankroll' }, h('span', { class: 'chip-ico' }), chips(user.chips)),
+      h('a', { class: 'bankroll num', href: '#/account', title: 'Your bankroll' }, h('span', { class: 'chip-ico' }), money(user.chips)),
       h('button', { class: 'user-btn', 'aria-label': 'Account', onclick: (e) => userMenu(e.currentTarget) }, avatar(user.username)),
     ]
     : [
@@ -49,7 +49,7 @@ function shell(name, content) {
   return [
     h('div', { class: 'backdrop' }),
     h('header', { class: 'topbar' },
-      h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark' }, icon('logo')), 'Open Poker'),
+      h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark' }, icon('logo')), 'Nabla Poker'),
       h('nav', { class: 'nav' }, NAV.map(link)),
       userArea),
     content,

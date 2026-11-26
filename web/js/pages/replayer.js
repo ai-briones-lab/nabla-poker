@@ -1,4 +1,4 @@
-import { h, icon, mount, compact } from '../dom.js';
+import { h, icon, mount, compact, money } from '../dom.js';
 import { api } from '../api.js';
 import { store } from '../store.js';
 import { toast } from '../ui.js';
@@ -85,7 +85,7 @@ export default function replayer(root, { params }) {
     bbSize = Number(o.big_blind_amount) || 1;
     const hasHidden = o.rounds.some((r) => r.actions.some((a) => a.action === 'Dealt Cards' && a.cards && a.player_id !== o.hero_player_id));
     revealBtn.hidden = !hasHidden;
-    mount(title, h('b', null, o.table_name), h('span', { class: 'num' }, `Hand ${o.game_number} · ${Number(o.small_blind_amount)}/${bbSize} · ${new Date(o.start_date_utc).toLocaleString()}`));
+    mount(title, h('b', null, o.table_name), h('span', { class: 'num' }, `Hand ${o.game_number} · ${money(Number(o.small_blind_amount))}/${money(bbSize)} · ${new Date(o.start_date_utc).toLocaleString()}`));
     rebuild();
   }).catch((err) => { toast(err.message, 'error'); navigate('#/hands'); });
 

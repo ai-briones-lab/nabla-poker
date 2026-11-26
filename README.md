@@ -1,7 +1,8 @@
-# Open Poker
+# Nabla Poker
 
 A free, open-source Texas hold'em platform for playing with friends in the browser.
-It is the successor of [NablaPoker](https://github.com/Andres-Briones/NablaPoker).
+It is the successor of the first [NablaPoker](https://github.com/Andres-Briones/NablaPoker).
+The tokens are nabla dollars, written ∇ after the differential operator of physics.
 
 - **Live tables** – 2 to 9 players, no-limit hold'em with side pots, turn timers, sit-out,
   re-buys, chat, optional bots, all-in run-outs with live equities.
