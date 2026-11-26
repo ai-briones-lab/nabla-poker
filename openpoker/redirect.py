@@ -5,6 +5,10 @@ def https_redirect_app(https_port: int = 443):
     suffix = "" if https_port == 443 else f":{https_port}"
 
     async def app(scope, receive, send):
+        if scope["type"] == "websocket":
+            # A page loaded before the switch to HTTPS is still trying ws://; it has to reload.
+            await send({"type": "websocket.close", "code": 1008})
+            return
         if scope["type"] != "http":
             return
         headers = dict(scope["headers"])

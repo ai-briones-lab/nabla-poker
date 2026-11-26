@@ -20,3 +20,11 @@ def test_non_default_https_port_is_in_the_target():
 
 def test_suspicious_host_is_refused():
     assert get(https_redirect_app(), "/", headers={"host": "evil.org/@x"}).status_code == 400
+
+
+def test_websocket_is_closed_instead_of_left_hanging():
+    import pytest
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with TestClient(https_redirect_app()).websocket_connect("/ws/lobby"):
+            pass
