@@ -40,6 +40,9 @@ The server listens on `127.0.0.1:5187`; put a reverse proxy with TLS in front of
 `deploy/nginx.conf` is a complete example (websockets included) and `deploy/openpoker.service`
 is the systemd unit `install.sh` installs.
 
+Without a reverse proxy the server can terminate TLS itself:
+`python run.py --host 0.0.0.0 --port 443 --ssl-certfile fullchain.pem --ssl-keyfile privkey.pem --http-redirect-port 80`.
+
 Run **one** server process: the tables live in memory. Chips sitting on tables are mirrored to the
 database after every hand and returned to their owners on shutdown or after a crash.
 
@@ -48,6 +51,8 @@ Settings are environment variables:
 | Variable | Default | |
 |---|---|---|
 | `OPENPOKER_HOST` / `OPENPOKER_PORT` | `127.0.0.1` / `5187` | listen address |
+| `OPENPOKER_SSL_CERTFILE` / `OPENPOKER_SSL_KEYFILE` | unset | serve HTTPS directly |
+| `OPENPOKER_HTTP_REDIRECT_PORT` | `0` | plain-HTTP port redirecting to HTTPS |
 | `OPENPOKER_DATA_DIR` | `./instance` | where the database lives |
 | `OPENPOKER_OPEN_REGISTRATION` | `1` | `0` = accounts are created with the CLI only |
 | `OPENPOKER_STARTING_CHIPS` | `10000` | bankroll of a new account |

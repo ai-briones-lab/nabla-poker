@@ -11,6 +11,10 @@ def _env(name: str, default: str) -> str:
 
 HOST = _env("HOST", "127.0.0.1")
 PORT = int(_env("PORT", "5187"))
+# Set both to serve HTTPS directly; HTTP_REDIRECT_PORT then redirects plain HTTP to it.
+SSL_CERTFILE = _env("SSL_CERTFILE", "")
+SSL_KEYFILE = _env("SSL_KEYFILE", "")
+HTTP_REDIRECT_PORT = int(_env("HTTP_REDIRECT_PORT", "0"))
 DATA_DIR = Path(_env("DATA_DIR", str(ROOT / "instance")))
 DB_PATH = DATA_DIR / "openpoker.db"
 LIBRARY_DIR = Path(_env("LIBRARY_DIR", str(ROOT / "data" / "library")))
