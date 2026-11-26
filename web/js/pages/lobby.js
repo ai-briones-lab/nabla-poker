@@ -4,6 +4,7 @@ import { store } from '../store.js';
 import { modal, modalHead, toast, requireLogin, authDialog } from '../ui.js';
 import { card } from '../cards.js';
 import { navigate } from '../app.js';
+import { flowField } from '../field.js';
 
 const FILTERS = [['all', 'All tables'], ['hu', 'Heads-up'], ['six', '6-max'], ['full', 'Full ring']];
 const STAKES = [[2, '1 / 2'], [10, '5 / 10'], [20, '10 / 20'], [50, '25 / 50'], [100, '50 / 100'], [200, '100 / 200'], [1000, '500 / 1,000']];
@@ -118,24 +119,27 @@ export default function lobby(root) {
       : h('div', { class: 'empty' }, h('h3', null, 'No tables here yet'), 'Create one and invite your friends.'));
   }
 
+  const canvas = h('canvas', { class: 'hero-field', 'aria-hidden': 'true' });
   mount(root,
     h('section', { class: 'hero' },
+      canvas,
       h('div', { class: 'hero-text' },
-        h('span', { class: 'pill gold' }, 'Free · Open source · No rake'),
-        h('h1', null, 'Poker night,', h('br'), h('em', null, 'anywhere.')),
-        h('p', null, "Texas hold'em with your friends in the browser, played for nabla dollars. Every hand is saved, replayable and analysed."),
+        h('span', { class: 'pill gold' }, 'Free · Open source · ', h('i', null, '∇ · rake = 0')),
+        h('h1', null, 'Follow the', h('br'), h('em', null, 'gradient.')),
+        h('p', null, h('i', null, '∇'), " points where the stack grows fastest. Texas hold'em with your friends in the browser, played for nabla dollars: every hand saved, replayable and analysed."),
         h('div', { class: 'hero-cta' },
           h('button', { class: 'btn primary lg', onclick: quickSeat }, icon('bolt'), 'Quick seat'),
           h('button', { class: 'btn lg', onclick: () => requireLogin(createTableDialog) }, icon('plus'), 'Create table')),
         counters),
       h('div', { class: 'hero-art', 'aria-hidden': 'true' },
         h('div', { class: 'fan' }, ['Ts', 'Js', 'Qs', 'Ks', 'As'].map((c, i) => card(c, `f${i}`))),
-        h('div', { class: 'hero-chip c1' }), h('div', { class: 'hero-chip c2' }), h('div', { class: 'hero-chip c3' }))),
+        h('div', { class: 'hero-fig' }, h('b', null, '∇ · v = 0'), 'Fig. 1: a flow without divergence, like the pots here.'))),
     h('div', { class: 'section-head' }, h('h2', null, 'Tables'), seg),
     grid);
   draw();
 
   const socket = new Socket('/ws/lobby', { onMessage: (msg) => { if (msg.t === 'tables') { tables = msg.tables; draw(); } } });
   if (!store.user && !sessionStorage.getItem('op.seen')) sessionStorage.setItem('op.seen', '1');
-  return () => socket.close();
+  const stopField = flowField(canvas);
+  return () => { socket.close(); stopField(); };
 }

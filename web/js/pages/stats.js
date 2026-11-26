@@ -41,7 +41,7 @@ function profitChart(timeline) {
   const Y = (y) => T + (1 - (y - yMin) / (yMax - yMin)) * (H - T - B);
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join('');
   const up = ys[ys.length - 1] >= 0;
-  const color = up ? 'var(--accent)' : 'var(--red)';
+  const color = up ? 'var(--pos)' : 'var(--red)';
   const root = svg('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Cumulative winnings in big blinds' });
   root.append(svg('defs', null, svg('linearGradient', { id: 'pg', x1: 0, y1: 0, x2: 0, y2: 1 },
     svg('stop', { offset: 0, 'stop-color': color, 'stop-opacity': 0.28 }), svg('stop', { offset: 1, 'stop-color': color, 'stop-opacity': 0 }))));
@@ -59,7 +59,7 @@ function profitChart(timeline) {
   }
   root.append(svg('path', { d: `${line}L${X(xMax)},${Y(0)}L${X(0)},${Y(0)}Z`, fill: 'url(#pg)' }),
     svg('path', { d: line, fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }));
-  const dot = svg('circle', { r: 4.5, fill: color, stroke: '#0a0e13', 'stroke-width': 2, visibility: 'hidden' });
+  const dot = svg('circle', { r: 4.5, fill: color, stroke: '#06071a', 'stroke-width': 2, visibility: 'hidden' });
   const guide = svg('line', { y1: T, y2: H - B, class: 'guide', visibility: 'hidden' });
   root.append(guide, dot);
   const tip = h('div', { class: 'chart-tip', hidden: true });
@@ -94,7 +94,7 @@ function matrixGrid(matrix, metric) {
         if (metric === 'vpip' || metric === 'pfr') {
           const f = c[metric] / c.n;
           text = `${Math.round(f * 100)}`;
-          bg = `rgba(46,230,166,${(0.08 + f * 0.8).toFixed(2)})`;
+          bg = `rgba(77,214,255,${(0.08 + f * 0.7).toFixed(2)})`;
         } else if (metric === 'profit') {
           const v = c.profit_bb / c.n;
           text = signed(v, Math.abs(v) < 10 ? 1 : 0);

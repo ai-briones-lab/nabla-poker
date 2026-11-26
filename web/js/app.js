@@ -49,7 +49,7 @@ function shell(name, content) {
   return [
     h('div', { class: 'backdrop' }),
     h('header', { class: 'topbar' },
-      h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark' }, icon('logo')), 'Nabla Poker'),
+      h('a', { class: 'brand', href: '#/' }, h('span', { class: 'brand-mark' }, icon('logo')), h('span', null, h('i', null, 'Nabla'), ' Poker')),
       h('nav', { class: 'nav' }, NAV.map(link)),
       userArea),
     content,

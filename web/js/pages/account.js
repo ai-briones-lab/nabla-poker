@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import { modal, modalHead, toast, authDialog } from '../ui.js';
 import { logout } from '../app.js';
 
-const FELTS = [['emerald', '#23936c'], ['blue', '#2d76b8'], ['crimson', '#a8324a'], ['violet', '#6d4fc4'], ['graphite', '#4b5563']];
+const FELTS = [['field', '#1d8394'], ['emerald', '#23936c'], ['blue', '#2d76b8'], ['crimson', '#a8324a'], ['violet', '#6d4fc4'], ['graphite', '#4b5563']];
 
 function settingsBody(onChange) {
   const box = h('div', { class: 'settings' });
