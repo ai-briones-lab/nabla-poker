@@ -1,0 +1,15 @@
+[Unit]
+Description=Claude player for Nabla Poker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=@DIR@
+# Holds ANTHROPIC_API_KEY=... ; keep it readable by this user only (chmod 600).
+EnvironmentFile=@DIR@/instance/claude-player.env
+ExecStart=@DIR@/.venv/bin/python -m claude_player --credentials @DIR@/instance/claude.json
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

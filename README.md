@@ -73,6 +73,28 @@ hashes their passwords (NablaPoker stored them in plain text).
 To add a study library, convert any collection of OHH hands:
 `python tools/build_library.py hands.ohh data/library/MyHands.db`.
 
+## The Claude player
+
+`claude_player/` lets Claude sit at the tables as an ordinary user. It is a separate program that
+talks to the site over the same HTTP and websocket API as the browser: it sees its own cards, has
+the same turn clock, and can run on any machine with internet access (the poker server itself
+needs none). It watches the lobby, joins a table where a human is seated, and leaves when the
+last human does.
+
+```bash
+.venv/bin/pip install -r requirements.txt -r requirements-player.txt
+echo '{"username": "Claude", "password": "..."}' > instance/claude.json
+export ANTHROPIC_API_KEY=...
+.venv/bin/python -m claude_player --selftest     # one sample decision: answer, time, cost
+.venv/bin/python -m claude_player --url https://www.open-poker.ch --credentials instance/claude.json
+```
+
+Each decision is one call to `claude-fable-5-2`. When the answer does not arrive within the turn
+clock, a quick decision from the cards alone is played instead. `--budget` (default 90 USD per
+month, tracked in `instance/claude_player/spend.json`) switches to `claude-haiku-5-5` once it is
+reached; `--effort` trades thinking time against strength. `deploy/claude-player.service` runs it
+under systemd.
+
 ## Development
 
 ```bash
@@ -86,6 +108,7 @@ openpoker/table.py  live table: seats, timers, bots, pacing of events for the cl
 openpoker/hub.py    all tables, chips moving between bankrolls and tables, lobby
 openpoker/history.py  hand storage, per-hand statistics, queries
 openpoker/server.py HTTP API + websockets (Starlette)
+claude_player/      Claude as an outside player (see above)
 web/                the client: plain ES modules and CSS, no build step
 ```
 

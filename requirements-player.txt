@@ -1,0 +1,2 @@
+# Extra packages for the Claude player (python -m claude_player), on top of requirements.txt.
+anthropic==2.14.0
