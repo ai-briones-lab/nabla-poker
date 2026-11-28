@@ -2,7 +2,7 @@
 import { api } from './api.js';
 
 const listeners = new Set();
-const DEFAULTS = { sound: true, fourColor: false, showBB: false, felt: 'field' };
+const DEFAULTS = { sound: true, fourColor: false, showBB: false, felt: 'field', leaderboardBots: false };
 
 function loadSettings() {
   try {

@@ -34,6 +34,10 @@ export default function tablePage(root, { params, query }) {
   const offline = h('div', { class: 'toast error t-offline', hidden: true }, 'Reconnecting…');
   const stage = h('div', { style: { flex: '1', minHeight: '0', display: 'flex' } });
   const bar = h('div', { class: 'actionbar' });
+  const clockFill = h('i');
+  const clockText = h('b', { class: 'num' });
+  const clock = h('div', { class: 'ab-clock', hidden: true }, h('span', null, 'Your turn'), h('div', { class: 'ab-clock-track' }, clockFill), clockText);
+  let clockSecs = null;
   const feedEl = h('div', { class: 't-feed' });
   const tabSeg = h('div', { class: 'seg' });
   const chatInput = h('input', { class: 'input', placeholder: 'Say something…', maxLength: 200, autocomplete: 'off' });
@@ -108,6 +112,7 @@ export default function tablePage(root, { params, query }) {
     wasMyTurn = !!legal;
     if (prev && s.hand && (!prev.hand || prev.hand.no !== s.hand.no)) pre = null;
     drawBar();
+    drawClock();
   }
 
   function toView(st) {
@@ -182,7 +187,7 @@ export default function tablePage(root, { params, query }) {
       row.append(h('button', { class: `ab-btn ${allIn && !legal.can_raise ? 'allin' : 'call'}`, onclick: () => act('call') },
         allIn ? 'Call all-in' : 'Call', h('small', { class: 'num' }, fmt(legal.to_call))));
     }
-    if (!legal.can_raise) return mount(bar, hintEl, row);
+    if (!legal.can_raise) return mount(bar, hintEl, clock, row);
 
     const key = `${hand.no}:${hand.street}:${legal.min_to}:${legal.max_to}`;
     if (!sizing || sizing.key !== key) sizing = { key, value: legal.min_to };
@@ -213,12 +218,33 @@ export default function tablePage(root, { params, query }) {
     amount.onfocus = () => amount.select();
     set(sizing.value);
     row.append(raiseBtn);
-    mount(bar, hintEl,
+    mount(bar, hintEl, clock,
       h('div', { class: 'ab-size' },
         h('div', { class: 'presets' }, presets.map(([label, v]) => h('button', { type: 'button', onclick: () => set(v) }, label))),
         h('div', { class: 'ab-slider' }, range, amount)),
       row);
   }
+
+  // The time left to act, right above the buttons: the hero's seat has no avatar ring to show it.
+  function drawClock() {
+    const t = tv.timer;
+    const mine = !!(s && s.me && s.me.legal && t && t.seat === s.me.seat);
+    clock.hidden = !mine;
+    if (!mine) { clockSecs = null; return; }
+    const left = Math.max(0, t.end - performance.now());
+    const secs = Math.ceil(left / 1000);
+    clockFill.style.width = `${Math.min(100, (left / t.total) * 100)}%`;
+    if (secs === clockSecs) return;
+    const first = clockSecs == null;
+    clockSecs = secs;
+    clockText.textContent = `${secs}s`;
+    clock.className = `ab-clock ${secs <= 5 ? 'low' : left < t.total / 2 ? 'mid' : ''}`;
+    if (!first && secs <= 5 && secs > 0) {
+      play('tick');
+      if (secs === 5 && navigator.vibrate) navigator.vibrate([40, 60, 40]);
+    }
+  }
+  const clockTimer = setInterval(drawClock, 100);
 
   function onKey(e) {
     if (e.target.matches('input, textarea, select') || e.metaKey || e.ctrlKey || !s || !s.me || !s.me.legal) return;
@@ -339,9 +365,10 @@ export default function tablePage(root, { params, query }) {
           isMe && live && h('button', { class: 'btn block', onclick: () => { send({ a: 'stand', after_hand: !p.leaving }); close(); } },
             icon(p.leaving ? 'back' : 'clock'), p.leaving ? 'Stay at the table' : 'Leave after this hand'),
           isMe && h('button', { class: 'btn danger block', onclick: () => { close(); leave(); } }, icon('logout'), live ? 'Leave now' : 'Leave the table'),
-          p.bot && canManage && live && h('button', { class: 'btn block', onclick: () => { send({ a: 'kickbot', seat: p.seat, after_hand: !p.leaving }); close(); } },
-            icon(p.leaving ? 'back' : 'clock'), p.leaving ? 'Keep this bot' : 'Remove after this hand'),
-          p.bot && canManage && h('button', { class: 'btn danger block', onclick: () => { send({ a: 'kickbot', seat: p.seat }); close(); } }, icon('trash'), live ? 'Remove now' : 'Remove this bot'),
+          p.bot && canManage && (p.leaving
+            ? h('button', { class: 'btn block', onclick: () => { send({ a: 'kickbot', seat: p.seat, after_hand: false }); close(); } }, icon('back'), 'Keep this bot')
+            : h('button', { class: 'btn danger block', onclick: () => { send({ a: 'kickbot', seat: p.seat }); close(); } },
+              icon(live ? 'clock' : 'trash'), live ? 'Remove after this hand' : 'Remove this bot')),
           store.user && !p.bot && h('a', { class: 'btn block', href: `#/stats?player=${encodeURIComponent(p.name)}`, onclick: close }, icon('chart'), 'Full statistics')),
       ];
     });
@@ -433,6 +460,7 @@ export default function tablePage(root, { params, query }) {
 
   return () => {
     socket.close();
+    clearInterval(clockTimer);
     tv.destroy();
     document.removeEventListener('keydown', onKey);
     document.title = 'Nabla Poker';

@@ -352,17 +352,17 @@ class Table:
         self.hub.lobby_changed()
         self._maybe_start()
 
-    def remove_bot(self, uid: int, seat: int, after_hand: bool | None = None) -> None:
-        """Remove a bot now, or with `after_hand` set (True) or withdrawn (False) once the hand ends."""
+    def remove_bot(self, uid: int, seat: int, keep: bool = False) -> None:
+        """Remove a bot once it has no cards left to play; `keep` withdraws a pending removal.
+
+        A removal never folds the bot's hand: that would hand the pot to whoever asked for it.
+        """
         if uid != self.owner_id and self.seat_of(uid) is None and not self.hub.is_admin(uid):
             raise TableError("Sit down first to remove a bot")
         s = self.seats[seat] if 0 <= seat < self.max_seats else None
         if not s or not s.bot:
             raise TableError("There is no bot on that seat")
-        if after_hand is None:
-            self.stand(s.uid)
-        else:
-            self.set_leaving(s.uid, after_hand)
+        self.set_leaving(s.uid, not keep)
 
     # ------------------------------------------------------------------ chat
 

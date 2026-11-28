@@ -173,6 +173,7 @@ export class TableView {
         stack: h('div', { class: 'stk num' }),
         tag: h('div', { class: 'tv-tag', hidden: true }),
         eq: h('div', { class: 'tv-eq num', hidden: true }),
+        clock: h('div', { class: 'tv-clock num', hidden: true }),
         sig: {},
       };
       s.plate = h('div', { class: 'tv-plate' }, s.name, s.stack);
@@ -214,7 +215,7 @@ export class TableView {
     }
     if (s.sig.kind !== 'player') {
       s.sig = { kind: 'player' };
-      el.replaceChildren(s.hole, s.av, s.plate, s.tag, s.eq);
+      el.replaceChildren(s.hole, s.av, s.plate, s.tag, s.eq, s.clock);
     }
     if (s.sig.name !== p.name || s.sig.bot !== p.bot) {
       s.sig.name = p.name; s.sig.bot = p.bot;
@@ -382,14 +383,17 @@ export class TableView {
     const t = this.timer;
     if (this._timedSeat != null && (!t || t.seat !== this._timedSeat)) {
       const old = this.seats[this._timedSeat];
-      if (old) old.av.style.removeProperty('--p');
+      if (old) { old.el.style.removeProperty('--p'); old.clock.hidden = true; }
       this._timedSeat = null;
     }
     if (!t || !this.seats[t.seat]) return;
     const left = Math.max(0, t.end - performance.now());
-    const av = this.seats[t.seat].av;
-    av.style.setProperty('--p', (left / t.total).toFixed(4));
-    av.style.setProperty('--tc', left < 5000 ? 'var(--red)' : left < t.total / 2 ? 'var(--gold)' : 'var(--accent)');
+    const s = this.seats[t.seat];
+    s.el.style.setProperty('--p', Math.min(1, left / t.total).toFixed(4));
+    s.el.style.setProperty('--tc', left < 5000 ? 'var(--red)' : left < t.total / 2 ? 'var(--gold)' : 'var(--accent)');
+    const secs = String(Math.ceil(left / 1000));
+    if (s.clock.textContent !== secs) s.clock.textContent = secs;
+    s.clock.hidden = false;
     this._timedSeat = t.seat;
   }
 }

@@ -18,6 +18,8 @@ HTTP_REDIRECT_PORT = int(_env("HTTP_REDIRECT_PORT", "0"))
 DATA_DIR = Path(_env("DATA_DIR", str(ROOT / "instance")))
 DB_PATH = DATA_DIR / "openpoker.db"
 LIBRARY_DIR = Path(_env("LIBRARY_DIR", str(ROOT / "data" / "library")))
+# Set to 0 to hide the study libraries (e.g. the Pluribus hands) from the hand history and the statistics.
+STUDY_LIBRARY = _env("STUDY_LIBRARY", "1") == "1"
 WEB_DIR = ROOT / "web"
 
 STARTING_CHIPS = int(_env("STARTING_CHIPS", "10000"))

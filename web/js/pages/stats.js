@@ -182,8 +182,11 @@ export default function stats(root, { query }) {
 
   function leaderboard() {
     if (!players.length) return null;
-    const sorted = [...players].filter((p) => p.hands >= 1).sort((a, b) => b.profit_bb - a.profit_bb).slice(0, 50);
-    return h('div', { class: 'card-panel stats-card' }, h('div', { class: 'sc-head' }, h('h3', null, 'Leaderboard'), h('span', { class: 'muted' }, 'by total winnings')),
+    const hasBots = players.some((p) => p.is_bot);
+    const sorted = [...players].filter((p) => p.hands >= 1 && (store.settings.leaderboardBots || !p.is_bot)).sort((a, b) => b.profit_bb - a.profit_bb).slice(0, 50);
+    return h('div', { class: 'card-panel stats-card' }, h('div', { class: 'sc-head' }, h('h3', null, 'Leaderboard'), h('span', { class: 'muted' }, 'by total winnings'),
+      hasBots && h('label', { class: 'check-inline' },
+        h('input', { type: 'checkbox', checked: !store.settings.leaderboardBots, onchange: (e) => { store.set('leaderboardBots', !e.target.checked); draw(); } }), 'Hide bots')),
       h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
         h('thead', null, h('tr', null, ['#', 'Player', 'Hands', 'VPIP', 'PFR', 'AF', 'bb/100', 'Won (BB)'].map((t) => h('th', null, t)))),
         h('tbody', null, sorted.map((p, i) => h('tr', { class: `click ${p.name === player ? 'sel' : ''}`, onclick: () => { player = p.name; scrollTo({ top: 0, behavior: 'smooth' }); loadStats(); } },

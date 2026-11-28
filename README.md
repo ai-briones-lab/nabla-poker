@@ -55,6 +55,7 @@ Settings are environment variables:
 | `OPENPOKER_HTTP_REDIRECT_PORT` | `0` | plain-HTTP port redirecting to HTTPS |
 | `OPENPOKER_DATA_DIR` | `./instance` | where the database lives |
 | `OPENPOKER_OPEN_REGISTRATION` | `1` | `0` = accounts are created with the CLI only |
+| `OPENPOKER_STUDY_LIBRARY` | `1` | `0` = hide the study library (Pluribus hands) from the history and the statistics |
 | `OPENPOKER_STARTING_CHIPS` | `10000` | bankroll of a new account |
 | `OPENPOKER_REFILL_BELOW` | `2000` | players below this can claim a free refill |
 | `OPENPOKER_REFILL_COOLDOWN` | `3600` | seconds between two refills |

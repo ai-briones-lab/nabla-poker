@@ -122,6 +122,8 @@
 .sc-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
 .sc-head h3 { font-size: 16px; }
 .sc-head > b { font-size: 18px; }
+.check-inline { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 650; color: var(--muted); cursor: pointer; }
+.check-inline input { accent-color: var(--accent); width: 16px; height: 16px; }
 .stats-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 .chart { position: relative; }
 .chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }

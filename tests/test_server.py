@@ -3,9 +3,13 @@ import threading
 
 from starlette.testclient import TestClient
 
+import sqlite3
 import time
 
+import pytest
+
 from conftest import User
+from openpoker import bots
 
 
 def test_register_login_logout(client, app):
@@ -213,7 +217,9 @@ def test_leave_after_the_hand_is_immediate_without_live_cards(client, app):
         assert recv_until(ws, lambda m: m["t"] == "left")["chips"] == table.min_buy_in
 
 
-def test_bot_asked_to_leave_finishes_its_hand(client, app):
+@pytest.mark.parametrize("request_", [{"a": "kickbot", "seat": 2}, {"a": "kickbot", "seat": 2, "after_hand": True}])
+def test_removed_bot_finishes_its_hand(client, app, request_):
+    """Removing a bot must never fold it: its chips in the pot would go to whoever removed it."""
     alice = User(client, "alice")
     table_id = client.get("/api/tables").json()["tables"][0]["id"]
     table = app.state.hub.tables[table_id]
@@ -223,8 +229,9 @@ def test_bot_asked_to_leave_finishes_its_hand(client, app):
         state = my_turn(ws)
         hand_no = state["hand"]["no"]
         assert state["seats"][2]["in_hand"] and not state["seats"][2]["folded"]
-        ws.send_text(json.dumps({"a": "kickbot", "seat": 2, "after_hand": True}))
-        recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][2]["leaving"])
+        ws.send_text(json.dumps(request_))
+        state = recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][2]["leaving"])["s"]
+        assert not state["seats"][2]["folded"] and not state["seats"][2]["gone"]
         ws.send_text(json.dumps({"a": "act", "action": "check" if state["me"]["legal"]["can_check"] else "call"}))
         while True:
             msg = json.loads(ws.receive_text())
@@ -233,9 +240,71 @@ def test_bot_asked_to_leave_finishes_its_hand(client, app):
             s = msg["s"]
             bot = s["seats"][2]
             if bot is None or bot["gone"]:
+                assert not (bot and bot.get("folded"))
                 assert s["hand"] is None or s["hand"]["over"] or s["hand"]["no"] != hand_no
                 break
             assert s["hand"]["no"] == hand_no
             if s["me"]["legal"]:
                 ws.send_text(json.dumps({"a": "act", "action": "check" if s["me"]["legal"]["can_check"] else "call"}))
     assert table.seats[2] is None
+
+
+def test_removal_can_be_withdrawn_while_the_bot_plays(client, app):
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": 400}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 2}))
+        my_turn(ws)
+        ws.send_text(json.dumps({"a": "kickbot", "seat": 2}))
+        recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][2]["leaving"])
+        ws.send_text(json.dumps({"a": "kickbot", "seat": 2, "after_hand": False}))
+        recv_until(ws, lambda m: m["t"] == "state" and not m["s"]["seats"][2]["leaving"])
+
+
+def test_folded_bot_is_removed_at_once(client, app, monkeypatch):
+    folder = bots.Personality(0, 0, 0)
+
+    def decide(hole, board, legal, pot, big_blind, opponents, personality, rng=None):
+        if personality is folder:
+            return "fold", None
+        return ("check" if legal["can_check"] else "call"), None
+
+    monkeypatch.setattr(bots, "decide", decide)
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.min_buy_in}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 2}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 3}))
+        recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][3])
+        table.seats[2].bot = folder
+        while True:
+            s = my_turn(ws)
+            if s["seats"][2].get("folded"):
+                break
+            ws.send_text(json.dumps({"a": "act", "action": "check" if s["me"]["legal"]["can_check"] else "call"}))
+        ws.send_text(json.dumps({"a": "kickbot", "seat": 2}))
+        s = recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][2]["gone"])["s"]
+        assert s["hand"]["no"] and not s["hand"]["over"] and s["me"]["legal"]   # the hand goes on without it
+    assert table.seats[2] is None
+
+
+def test_study_library_can_be_switched_off(tmp_path, fast):
+    from openpoker.server import create_app
+    (tmp_path / "lib").mkdir()
+    lib = sqlite3.connect(tmp_path / "lib" / "Pluribus.db")
+    lib.execute("CREATE TABLE hands (hero_name TEXT)")
+    lib.commit()
+    lib.close()
+    listed = {}
+    for enabled in (True, False):
+        app = create_app(db_path=tmp_path / f"{enabled}.db", library_dir=tmp_path / "lib", study_library=enabled)
+        with TestClient(app) as client:
+            alice = User(client, "alice")
+            listed[enabled] = [d["id"] for d in alice.get("/api/datasets").json()["datasets"]]
+            if not enabled:
+                assert alice.get("/api/players?ds=Pluribus").status_code == 404
+                assert alice.get("/api/hands?ds=Pluribus").status_code == 404
+    assert listed == {True: ["live", "Pluribus"], False: ["live"]}

@@ -9,6 +9,7 @@ export async function loadDatasets() {
 }
 
 export function datasetSeg(datasets, current, onPick) {
+  if (datasets.length < 2) return null;
   return h('div', { class: 'seg' }, datasets.map((d) => h('button', { class: d.id === current ? 'on' : '', onclick: () => onPick(d.id) },
     d.live ? 'My hands' : `${d.name} library`)));
 }

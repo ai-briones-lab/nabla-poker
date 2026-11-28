@@ -61,18 +61,19 @@ class Headers(BaseHTTPMiddleware):
         return response
 
 
-def create_app(db_path=None, library_dir=None) -> Starlette:
+def create_app(db_path=None, library_dir=None, study_library=None) -> Starlette:
     conn = db.connect(db_path or config.DB_PATH)
     hub = Hub(conn)
     hub.load()
     libraries: dict[str, sqlite3.Connection] = {}
     library_dir = config.LIBRARY_DIR if library_dir is None else library_dir
+    study_library = config.STUDY_LIBRARY if study_library is None else study_library
     auth_limit = RateLimiter(12, 60)
 
     def library(name: str) -> sqlite3.Connection:
         if name not in libraries:
             path = library_dir / f"{name}.db"
-            if not name.replace("-", "").replace("_", "").isalnum() or not path.exists():
+            if not study_library or not name.replace("-", "").replace("_", "").isalnum() or not path.exists():
                 raise ApiError("Unknown dataset", 404)
             lib = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
             lib.row_factory = sqlite3.Row
@@ -238,7 +239,7 @@ def create_app(db_path=None, library_dir=None) -> Starlette:
     @api
     async def datasets(request):
         out = [{"id": "live", "name": "My hands", "live": True}]
-        if library_dir.exists():
+        if study_library and library_dir.exists():
             for path in sorted(library_dir.glob("*.db")):
                 lib = library(path.stem)
                 hero = lib.execute("SELECT hero_name FROM hands WHERE hero_name IS NOT NULL "
@@ -396,8 +397,7 @@ def create_app(db_path=None, library_dir=None) -> Starlette:
         elif kind == "addbot":
             table.add_bot(peer.uid, int(msg["seat"]))
         elif kind == "kickbot":
-            table.remove_bot(peer.uid, int(msg["seat"]),
-                             bool(msg["after_hand"]) if "after_hand" in msg else None)
+            table.remove_bot(peer.uid, int(msg["seat"]), keep=msg.get("after_hand") is False)
 
     # ------------------------------------------------------------------ app
 
