@@ -115,7 +115,7 @@ export default function tablePage(root, { params, query }) {
     const mySeat = st.me ? st.me.seat : null;
     const seats = st.seats.map((p) => p && {
       name: p.name, stack: p.stack, bet: p.bet || 0, cards: p.cards || null, folded: !!p.folded, allIn: !!p.all_in,
-      sittingOut: p.sitting_out, away: p.away, bot: p.bot, inHand: p.in_hand, last: p.last, win: p.win || 0,
+      sittingOut: p.sitting_out, away: p.away, leaving: p.leaving, bot: p.bot, inHand: p.in_hand, last: p.last, win: p.win || 0,
       handName: p.hand_name, best: p.best, equity: p.equity, isMe: p.seat === mySeat, gone: p.gone,
       hint: p.seat === mySeat && hand && !hand.over && !p.folded ? st.me.hint : null,
     });
@@ -311,8 +311,12 @@ export default function tablePage(root, { params, query }) {
     });
   }
 
+  // Still holding cards in the hand being played: leaving now would fold them.
+  function liveInHand(p) { return !!(s.hand && !s.hand.over && p.in_hand && !p.folded); }
+
   function playerDialog(p) {
     const isMe = s.me && s.me.seat === p.seat;
+    const live = liveInHand(p);
     const canManage = s.me && (s.me.seat != null || (store.user && (store.user.id === s.owner_id || store.user.is_admin)));
     modal((close) => {
       const stats = h('div', { class: 'quick-stats' }, ['Hands', 'VPIP', 'PFR', 'AF'].map((k) => h('div', null, h('b', { class: 'num' }, '–'), h('span', null, k))));
@@ -332,8 +336,12 @@ export default function tablePage(root, { params, query }) {
           isMe && h('div', { class: 'row' },
             h('button', { class: 'btn gold', onclick: () => { close(); topUpDialog(); } }, icon('coins'), 'Top up'),
             h('button', { class: 'btn', onclick: () => { send({ a: 'sitout', value: !p.sitting_out }); close(); } }, p.sitting_out ? "I'm back" : 'Sit out')),
-          isMe && h('button', { class: 'btn danger block', onclick: () => { close(); leave(); } }, icon('logout'), 'Leave the table'),
-          p.bot && canManage && h('button', { class: 'btn danger block', onclick: () => { send({ a: 'kickbot', seat: p.seat }); close(); } }, icon('trash'), 'Remove this bot'),
+          isMe && live && h('button', { class: 'btn block', onclick: () => { send({ a: 'stand', after_hand: !p.leaving }); close(); } },
+            icon(p.leaving ? 'back' : 'clock'), p.leaving ? 'Stay at the table' : 'Leave after this hand'),
+          isMe && h('button', { class: 'btn danger block', onclick: () => { close(); leave(); } }, icon('logout'), live ? 'Leave now' : 'Leave the table'),
+          p.bot && canManage && live && h('button', { class: 'btn block', onclick: () => { send({ a: 'kickbot', seat: p.seat, after_hand: !p.leaving }); close(); } },
+            icon(p.leaving ? 'back' : 'clock'), p.leaving ? 'Keep this bot' : 'Remove after this hand'),
+          p.bot && canManage && h('button', { class: 'btn danger block', onclick: () => { send({ a: 'kickbot', seat: p.seat }); close(); } }, icon('trash'), live ? 'Remove now' : 'Remove this bot'),
           store.user && !p.bot && h('a', { class: 'btn block', href: `#/stats?player=${encodeURIComponent(p.name)}`, onclick: close }, icon('chart'), 'Full statistics')),
       ];
     });
@@ -342,8 +350,7 @@ export default function tablePage(root, { params, query }) {
   async function leave() {
     const seat = mySeat();
     if (!seat) return navigate('#/');
-    const inHand = s.hand && !s.hand.over && seat.in_hand && !seat.folded;
-    if (inHand && !(await confirmDialog('Leave the table?', 'Your hand will be folded.', 'Leave', true))) return;
+    if (liveInHand(seat) && !(await confirmDialog('Leave the table?', 'Your hand will be folded.', 'Leave', true))) return;
     send({ a: 'stand' });
   }
 
@@ -357,7 +364,8 @@ export default function tablePage(root, { params, query }) {
       { label: 'Copy invite link', icon: 'users', onClick: () => navigator.clipboard.writeText(location.href.split('?')[0]).then(() => toast('Link copied', 'ok'), () => toast(location.href)) },
       { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(() => { tv.setView(toView(s)); drawBar(); }) },
       'sep',
-      seat && { label: 'Leave the table', icon: 'logout', danger: true, onClick: leave },
+      seat && liveInHand(seat) && { label: seat.leaving ? 'Stay at the table' : 'Leave after this hand', icon: seat.leaving ? 'back' : 'clock', onClick: () => send({ a: 'stand', after_hand: !seat.leaving }) },
+      seat && { label: liveInHand(seat) ? 'Leave now' : 'Leave the table', icon: 'logout', danger: true, onClick: leave },
       owner && { label: 'Delete this table', icon: 'trash', danger: true, onClick: async () => {
         if (!(await confirmDialog('Delete this table?', 'Everybody gets their nabla dollars back.', 'Delete', true))) return;
         try { await api.del(`/api/tables/${tableId}`); } catch (err) { toast(err.message, 'error'); }

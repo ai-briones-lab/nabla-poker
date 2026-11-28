@@ -48,17 +48,25 @@ def recv_until(ws, predicate, limit=3000):
 
 
 def play_passively(ws, hands):
-    """Check or call every decision until `hands` hands are finished. Returns the last state."""
-    done, last_no, state = 0, None, None
+    """Check or call every decision until we have played `hands` hands, buying back in when broke.
+
+    Returns the last state.
+    """
+    done, last_no, state, rebought = 0, None, None, False
     while done < hands:
         msg = json.loads(ws.receive_text())
         if msg["t"] not in ("state", "hello"):
             continue
         state = msg["s"]
         hand = state["hand"]
-        if hand and hand["over"] and hand["no"] != last_no:
+        seat = state["me"]["seat"]
+        mine = state["seats"][seat] if seat is not None else None
+        if hand and hand["over"] and hand["no"] != last_no and mine and mine["in_hand"]:
             last_no = hand["no"]
             done += 1
+        if mine and mine["sitting_out"] and not rebought:
+            ws.send_text(json.dumps({"a": "topup", "amount": state["min_buy_in"]}))
+        rebought = bool(mine and mine["sitting_out"])
         legal = state["me"] and state["me"]["legal"]
         if legal:
             ws.send_text(json.dumps({"a": "act", "action": "check" if legal["can_check"] else "call"}))
@@ -153,3 +161,81 @@ def test_restart_returns_table_chips(tmp_path, fast):
     # the lifespan shutdown closes the tables and hands the chips back
     app2 = create_app(db_path=tmp_path / "t.db", library_dir=tmp_path / "lib")
     assert app2.state.db.execute("SELECT chips FROM users").fetchone()[0] == 10000
+
+
+def my_turn(ws):
+    """Wait for our own turn, i.e. a moment where we hold live cards. Returns that state."""
+    return recv_until(ws, lambda m: m["t"] in ("state", "hello") and m["s"]["me"] and m["s"]["me"]["legal"])["s"]
+
+
+def test_leave_after_the_hand_plays_it_to_the_end(client, app):
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.min_buy_in}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 2}))
+        hand_no = my_turn(ws)["hand"]["no"]
+        ws.send_text(json.dumps({"a": "stand", "after_hand": True}))
+        state = recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][0]["leaving"])["s"]
+        assert state["me"]["seat"] == 0 and not state["seats"][0]["folded"]
+
+        # she can change her mind, and ask again
+        ws.send_text(json.dumps({"a": "stand", "after_hand": False}))
+        recv_until(ws, lambda m: m["t"] == "state" and not m["s"]["seats"][0]["leaving"])
+        ws.send_text(json.dumps({"a": "stand", "after_hand": True}))
+
+        folded = False
+        while True:
+            msg = json.loads(ws.receive_text())
+            if msg["t"] == "left":
+                break
+            if msg["t"] != "state":
+                continue
+            assert msg["s"]["hand"]["no"] == hand_no      # she is not dealt into another hand
+            me = msg["s"]["seats"][0]
+            folded = folded or bool(me and me.get("folded"))
+            legal = msg["s"]["me"]["legal"]
+            if legal:
+                ws.send_text(json.dumps({"a": "act", "action": "check" if legal["can_check"] else "call"}))
+        assert not folded
+    assert table.seats[0] is None
+    assert alice.get("/api/me").json()["user"]["on_tables"] == 0
+
+
+def test_leave_after_the_hand_is_immediate_without_live_cards(client, app):
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.min_buy_in}))
+        ws.send_text(json.dumps({"a": "stand", "after_hand": True}))
+        assert recv_until(ws, lambda m: m["t"] == "left")["chips"] == table.min_buy_in
+
+
+def test_bot_asked_to_leave_finishes_its_hand(client, app):
+    alice = User(client, "alice")
+    table_id = client.get("/api/tables").json()["tables"][0]["id"]
+    table = app.state.hub.tables[table_id]
+    with alice.websocket_connect(f"/ws/table/{table_id}") as ws:
+        ws.send_text(json.dumps({"a": "sit", "seat": 0, "buy_in": table.min_buy_in}))
+        ws.send_text(json.dumps({"a": "addbot", "seat": 2}))
+        state = my_turn(ws)
+        hand_no = state["hand"]["no"]
+        assert state["seats"][2]["in_hand"] and not state["seats"][2]["folded"]
+        ws.send_text(json.dumps({"a": "kickbot", "seat": 2, "after_hand": True}))
+        recv_until(ws, lambda m: m["t"] == "state" and m["s"]["seats"][2]["leaving"])
+        ws.send_text(json.dumps({"a": "act", "action": "check" if state["me"]["legal"]["can_check"] else "call"}))
+        while True:
+            msg = json.loads(ws.receive_text())
+            if msg["t"] != "state":
+                continue
+            s = msg["s"]
+            bot = s["seats"][2]
+            if bot is None or bot["gone"]:
+                assert s["hand"] is None or s["hand"]["over"] or s["hand"]["no"] != hand_no
+                break
+            assert s["hand"]["no"] == hand_no
+            if s["me"]["legal"]:
+                ws.send_text(json.dumps({"a": "act", "action": "check" if s["me"]["legal"]["can_check"] else "call"}))
+    assert table.seats[2] is None

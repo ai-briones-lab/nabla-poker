@@ -153,6 +153,7 @@ class Table:
                 "bot": bool(s.bot) if s else False,
                 "sitting_out": s.sitting_out if s else False,
                 "away": bool(s and s.away_since and not s.bot),
+                "leaving": s.leaving if s else False,
                 "gone": s is None,
                 "in_hand": bool(hp),
             }
@@ -287,6 +288,22 @@ class Table:
         self.broadcast()
         self._maybe_start()
 
+    def _live_in_hand(self, seat: int):
+        """The seat's player in the hand being played, or None once he has no cards to play."""
+        hp = self.hand.by_seat.get(seat) if self.playing else None
+        return hp if hp and hp.uid == self.seats[seat].uid and not hp.folded else None
+
+    def set_leaving(self, uid: int, value: bool) -> None:
+        """Leave when the current hand ends, playing it to the end instead of folding it."""
+        seat = self.seat_of(uid)
+        if seat is None:
+            return
+        if value and not self._live_in_hand(seat):
+            self.stand(uid)
+            return
+        self.seats[seat].leaving = value
+        self.broadcast()
+
     def stand(self, uid: int) -> None:
         seat = self.seat_of(uid)
         if seat is None:
@@ -335,13 +352,17 @@ class Table:
         self.hub.lobby_changed()
         self._maybe_start()
 
-    def remove_bot(self, uid: int, seat: int) -> None:
+    def remove_bot(self, uid: int, seat: int, after_hand: bool | None = None) -> None:
+        """Remove a bot now, or with `after_hand` set (True) or withdrawn (False) once the hand ends."""
         if uid != self.owner_id and self.seat_of(uid) is None and not self.hub.is_admin(uid):
             raise TableError("Sit down first to remove a bot")
         s = self.seats[seat] if 0 <= seat < self.max_seats else None
         if not s or not s.bot:
             raise TableError("There is no bot on that seat")
-        self.stand(s.uid)
+        if after_hand is None:
+            self.stand(s.uid)
+        else:
+            self.set_leaving(s.uid, after_hand)
 
     # ------------------------------------------------------------------ chat
 
@@ -427,6 +448,8 @@ class Table:
             return
         if self.hand.over:
             self.display_final = True
+            # Only now, so that a leaving player sees the end of the hand from his seat.
+            self._release_leaving()
             self.broadcast()
             pause = PAUSE_AFTER_SHOWDOWN if self.hand.showdown or self.hand.runout else PAUSE_AFTER_FOLD
             self._schedule_next(pause)
@@ -447,7 +470,7 @@ class Table:
             self.deadline = None
             self._timer = asyncio.create_task(self._bot_turn(seat, hand_no))
         else:
-            self.turn_total = AWAY_TURN_TIME if s.away_since or s.leaving else self.turn_time
+            self.turn_total = AWAY_TURN_TIME if s.away_since else self.turn_time
             self.deadline = time.monotonic() + self.turn_total
             self._timer = asyncio.create_task(self._timeout(seat, hand_no, self.turn_total + 0.8))
         self.broadcast()
@@ -508,10 +531,12 @@ class Table:
             self.hub.hand_finished(self, hand.to_ohh(), user_ids, bot_names)
         except Exception:
             log.exception("could not store hand %s of table %s", hand.hand_no, self.id)
+        self.hub.lobby_changed()
+
+    def _release_leaving(self) -> None:
         for i, s in enumerate(self.seats):
             if s and s.leaving:
                 self._release(i)
-        self.hub.lobby_changed()
 
     def _schedule_next(self, delay: float) -> None:
         if self._next is None:
@@ -533,6 +558,7 @@ class Table:
     def _start_hand(self) -> None:
         if self.playing or self.presenting:
             return
+        self._release_leaving()
         for s in self.seats:
             if not s:
                 continue

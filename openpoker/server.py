@@ -381,7 +381,10 @@ def create_app(db_path=None, library_dir=None) -> Starlette:
         elif kind == "sit":
             table.sit(peer.uid, peer.name, int(msg["seat"]), int(msg["buy_in"]))
         elif kind == "stand":
-            table.stand(peer.uid)
+            if "after_hand" in msg:
+                table.set_leaving(peer.uid, bool(msg["after_hand"]))
+            else:
+                table.stand(peer.uid)
         elif kind == "topup":
             table.top_up(peer.uid, int(msg["amount"]))
         elif kind == "sitout":
@@ -393,7 +396,8 @@ def create_app(db_path=None, library_dir=None) -> Starlette:
         elif kind == "addbot":
             table.add_bot(peer.uid, int(msg["seat"]))
         elif kind == "kickbot":
-            table.remove_bot(peer.uid, int(msg["seat"]))
+            table.remove_bot(peer.uid, int(msg["seat"]),
+                             bool(msg["after_hand"]) if "after_hand" in msg else None)
 
     # ------------------------------------------------------------------ app
 

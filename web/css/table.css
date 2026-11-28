@@ -74,6 +74,7 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.folded .tv-av, .tv-seat.folded .tv-plate, .tv-seat.idle .tv-av, .tv-seat.idle .tv-plate { opacity: .45; filter: saturate(.4); }
 .tv-seat.away .tv-av { filter: grayscale(1); }
 .tv-seat.away .tv-plate .nm::after { content: " · away"; color: var(--gold); }
+.tv-seat.leaving .tv-plate .nm::after { content: " · leaving"; color: var(--gold); }
 .tv-seat.gone { opacity: .35; }
 .tv-seat.winner .tv-plate { background: linear-gradient(180deg, #ffe08a, #e9a62b); box-shadow: 0 0 0 1px #fff3c9, 0 0 calc(var(--u) * 4) rgba(246, 196, 83, .75);
   animation: bump .5s ease-out; }

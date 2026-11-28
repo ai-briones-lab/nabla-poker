@@ -230,7 +230,7 @@ export class TableView {
     const acting = view.toAct === i;
     const winner = p.win > 0;
     el.className = ['tv-seat', p.isMe && 'me', p.inHand && p.folded && 'folded', acting && 'acting', winner && 'winner',
-      (p.sittingOut || !p.inHand) && !p.isMe && 'idle', p.away && 'away', p.gone && 'gone', p.allIn && !p.folded && 'allin',
+      (p.sittingOut || !p.inHand) && !p.isMe && 'idle', p.away && 'away', p.leaving && 'leaving', p.gone && 'gone', p.allIn && !p.folded && 'allin',
       p.cards && p.cards[0] !== '??' && !p.isMe && 'shown'].filter(Boolean).join(' ');
 
     const stack = p.sittingOut && !p.inHand ? 'Sitting out' : p.stack === 0 && p.inHand && !winner ? 'All-in' : this.format(p.stack);
