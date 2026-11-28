@@ -106,12 +106,11 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.me.folded .tv-hole { opacity: .45; filter: saturate(.3); }
 .tv-seat.me.acting .tv-plate { animation: myturn 1.4s ease-in-out infinite; }
 @keyframes myturn { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 calc(var(--u) * 4.5) rgba(77, 214, 255, .7); } }
-.tv-seat.me .tv-plate::before { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px; background: var(--tc, var(--accent));
-  width: calc(var(--p) * 100%); }
 .tv-clock { position: absolute; top: calc(var(--u) * -1.1); left: 50%; margin-left: calc(var(--u) * 2); z-index: 4; min-width: calc(var(--u) * 3.2);
   padding: 0 calc(var(--u) * .6); border-radius: 999px; background: #0c0e26; border: 1.5px solid var(--tc, var(--accent)); color: var(--tc, var(--accent));
   font-size: max(11px, calc(var(--u) * 1.6)); font-weight: 800; line-height: 1.5; text-align: center; pointer-events: none; }
-.tv-seat.me .tv-clock { top: auto; bottom: calc(var(--u) * .9); left: auto; right: 0; margin: 0; }
+/* the hero reads his time above the action buttons */
+.tv-seat.me .tv-clock { display: none; }
 
 .pcard.deal { animation: deal .42s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes deal { from { translate: var(--fx, 0) var(--fy, 0); opacity: 0; scale: .5; rotate: -140deg; } }
