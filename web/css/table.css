@@ -109,8 +109,10 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-clock { position: absolute; top: calc(var(--u) * -1.1); left: 50%; margin-left: calc(var(--u) * 2); z-index: 4; min-width: calc(var(--u) * 3.2);
   padding: 0 calc(var(--u) * .6); border-radius: 999px; background: #0c0e26; border: 1.5px solid var(--tc, var(--accent)); color: var(--tc, var(--accent));
   font-size: max(11px, calc(var(--u) * 1.6)); font-weight: 800; line-height: 1.5; text-align: center; pointer-events: none; }
-/* the hero reads his time above the action buttons */
-.tv-seat.me .tv-clock { display: none; }
+.tv-seat.me .tv-clock { top: auto; bottom: calc(var(--u) * .9); left: auto; right: 0; margin: 0; font-size: max(13px, calc(var(--u) * 1.9)); }
+.tv-seat.me .tv-plate { overflow: hidden; }
+.tv-seat.me .tv-plate::before { content: ""; position: absolute; left: 0; bottom: 0; height: max(4px, calc(var(--u) * .45)); background: var(--tc, var(--accent));
+  width: calc(var(--p) * 100%); }
 
 .pcard.deal { animation: deal .42s cubic-bezier(.2, .8, .3, 1) both; }
 @keyframes deal { from { translate: var(--fx, 0) var(--fy, 0); opacity: 0; scale: .5; rotate: -140deg; } }
@@ -212,16 +214,6 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .ab-hint { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100%; margin-bottom: 4px; padding: 3px 12px; border-radius: 999px;
   background: rgba(0, 0, 0, .55); font-weight: 750; font-size: 13px; color: var(--gold); white-space: nowrap; pointer-events: none; }
 .actionbar { position: relative; }
-.ab-clock { --tc: var(--accent); display: flex; align-items: center; gap: 10px; max-width: 640px; width: 100%; margin: 0 auto; font-size: 13px; font-weight: 750;
-  color: var(--tc); }
-.ab-clock.mid { --tc: var(--gold); }
-.ab-clock.low { --tc: var(--red); }
-.ab-clock span { white-space: nowrap; }
-.ab-clock b { min-width: 34px; text-align: right; font-size: 15px; font-weight: 800; }
-.ab-clock.low b { animation: clocklow 1s ease-in-out infinite; }
-@keyframes clocklow { 50% { transform: scale(1.25); } }
-.ab-clock-track { flex: 1; height: 6px; border-radius: 6px; background: rgba(255, 255, 255, .1); overflow: hidden; }
-.ab-clock-track i { display: block; height: 100%; border-radius: 6px; background: var(--tc); transition: width .1s linear; }
 
 /* chat + log panel */
 .t-side { width: 320px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: rgba(9, 10, 32, .85); }
@@ -253,7 +245,7 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
   .t-top { height: 40px; position: absolute; left: 0; right: 0; }
   .actionbar { min-height: 0; position: absolute; right: 0; bottom: 0; left: 0; padding-bottom: 6px; }
   .ab-btn { height: 44px; }
-  .ab-row, .ab-size, .ab-clock { margin-right: 0; max-width: 46vw; }
+  .ab-row, .ab-size { margin-right: 0; max-width: 46vw; }
   .ab-info { min-height: 0; justify-content: flex-end; }
 }
 
