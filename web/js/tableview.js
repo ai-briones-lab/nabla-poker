@@ -5,7 +5,7 @@
 // any aspect ratio) and every size derives from one CSS unit (--u), so the same code
 // serves a phone in portrait and a wide desktop screen.
 import { h, icon, compact, hue } from './dom.js';
-import { card } from './cards.js';
+import { card, bendCard } from './cards.js';
 import { play } from './sound.js';
 
 const TAGS = { fold: 'Fold', check: 'Check', call: 'Call', bet: 'Bet', raise: 'Raise', allin: 'All-in', sb: 'SB', bb: 'BB' };
@@ -256,17 +256,15 @@ export class TableView {
       const g = this.geo && this.slotOf(i);
       s.hole.replaceChildren(...(p.cards || []).map((c, k) => {
         const hl = dimLosers && winner && best.includes(c);
-        const cardEl = card(c, [anim, hl && 'hl', ((dimLosers && c !== '??' && !hl) || (p.folded && !p.isMe)) && 'dim'].filter(Boolean).join(' '));
+        // a face-down card of ours can bend; no dimming on it, a filter would flatten the bend
+        const cardEl = covered ? bendCard(c, anim)
+          : card(c, [anim, hl && 'hl', ((dimLosers && c !== '??' && !hl) || (p.folded && !p.isMe)) && 'dim'].filter(Boolean).join(' '));
+        // a finished deal animation still holds the card's opacity, which keeps the bend flat
+        if (covered && anim) cardEl.addEventListener('animationend', () => cardEl.classList.remove(anim), { once: true });
         cardEl.style.animationDelay = `${(anim === 'deal' ? 0.05 * (this._dealOrder(i, view)) : 0) + k * 0.07}s`;
         if (anim === 'deal' && g) {
           cardEl.style.setProperty('--fx', `${this.geo.cx - g.x}px`);
           cardEl.style.setProperty('--fy', `${this.geo.cy - g.y}px`);
-        }
-        if (covered) {
-          // Face down: the back, and the near end of the card, which bends up to show the index.
-          const flap = h('i', { class: 'flap' }, cardEl.querySelector('.rk'), cardEl.querySelector('.st'));
-          cardEl.classList.add('facedown');
-          cardEl.replaceChildren(h('i', { class: 'cover' }), h('i', { class: 'lift' }, flap));
         }
         return cardEl;
       }));

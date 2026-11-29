@@ -23,6 +23,48 @@ export function card(code, cls = '') {
   return el;
 }
 
+// A face-down card that can bend: a chain of thin strips, each hinged on the one before, with the back on top
+// and the face underneath. Turning the first strips (CSS, `.pb-strip.curl`) curls the near left corner up and
+// shows the index, the way a player looks at cards on a table. Lengths are in card widths.
+const BEND = { phi: 18, flap: 0.74, strips: 18, curved: 6, total: 106 };
+
+export function bendCard(code, cls = '') {
+  const face = card(code);
+  const el = h('div', { class: `pcard facedown ${code[1]} ${cls}` });
+  const cw = (k) => `calc(var(--cw) * ${k.toFixed(4)})`;
+  const rad = BEND.phi * Math.PI / 180;
+  const L = 3.3;                                                        // side of the square frame the strips live in
+  const low = L / 2 + 0.5 * Math.sin(rad) + 0.7 * Math.cos(rad);        // lowest point of the card in that frame
+  const fold = low - BEND.flap, step = BEND.flap / BEND.strips;
+  const width = Math.cos(rad) + 1.4 * Math.sin(rad) + 0.1, sx = (L - width) / 2;
+  const bender = h('div', { class: 'pb-frame', style: { left: cw((1 - L) / 2), top: cw((1.4 - L) / 2), width: cw(L), height: cw(L), transform: `rotate(${BEND.phi}deg)` } });
+  let parent = bender, y0 = 0, turned = 0;
+  for (let j = -1; j < BEND.strips; j++) {
+    const rigid = j < 0, pad = rigid ? 0 : 0.6;                         // strips overlap a little so that no seam shows
+    const side = (name) => {
+      const picture = name === 'pb-back' ? h('i', { class: 'cover' })
+        : h('i', { class: 'pface' }, h('span', { class: 'pb-idx' }, face.querySelector('.rk').cloneNode(true), face.querySelector('.st').cloneNode(true)));
+      Object.assign(picture.style, { left: cw((L - 1) / 2), top: cw((L - 1.4) / 2), width: cw(1), height: cw(1.4) });
+      const pos = h('i', { class: 'pb-pos', style: { left: cw(-sx), top: `calc(${cw(-y0)} + ${pad}px)`, width: cw(L), height: cw(L), transform: `rotate(${-BEND.phi}deg)` } }, picture);
+      return h('i', { class: name, style: { top: `${-pad}px`, bottom: `${-pad}px` } }, name === 'pb-back' ? pos : h('i', { class: 'pb-flip' }, pos));
+    };
+    const curl = !rigid && j < BEND.curved;
+    if (curl) turned += BEND.total / BEND.curved;
+    const seg = h('i', { class: `pb-strip ${curl ? 'curl' : ''}`, style: { top: rigid ? '0' : j === 0 ? cw(fold) : cw(step), left: rigid ? cw(sx) : '0', width: cw(width), height: cw(rigid ? fold : step) } },
+      side('pb-back'), rigid ? null : side('pb-face'));
+    if (!rigid) {
+      // the lit side darkens as it turns away, the face is in shadow near the bend
+      seg.style.setProperty('--bb', (1 - 0.45 * Math.sin(Math.min(turned, 90) * Math.PI / 180)).toFixed(3));
+      seg.style.setProperty('--fb', (0.72 + 0.28 * Math.min(1, j / BEND.curved)).toFixed(3));
+    }
+    parent.append(seg);
+    parent = seg;
+    y0 += rigid ? fold : step;
+  }
+  el.append(bender);
+  return el;
+}
+
 export function miniCards(codes) {
   const list = typeof codes === 'string' ? codes.split(' ').filter(Boolean) : (codes || []);
   return h('span', { class: 'mini-cards' }, list.map((c) => card(c)));

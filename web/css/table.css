@@ -103,21 +103,28 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.me .tv-hole .pcard:nth-child(1) { transform: rotate(-4deg) translateY(2%); }
 .tv-seat.me .tv-hole .pcard:nth-child(2) { transform: rotate(4deg) translateY(2%); }
 .tv.portrait .tv-seat.me .tv-hole .pcard { --cw: calc(var(--u) * 10.5); }
-/* discreet mode: our cards lie face down; a touch bends their near end up, which shows the index the way
-   one looks at cards on a real table. The flap is the folded part of the face, mirrored over the fold line. */
-.tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; }
-.pcard.facedown { background: none; box-shadow: none; overflow: visible; }
-.pcard .cover, .pcard .lift, .pcard .flap { position: absolute; inset: 0; border-radius: inherit; }
-.pcard .cover { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); transition: clip-path .2s ease-out; }
-.pcard .lift { transform-origin: 0 0; transform: translate(0, 100%); filter: drop-shadow(0 calc(var(--cw) * -.03) calc(var(--cw) * .05) rgba(0, 0, 0, .55));
-  transition: transform .2s ease-out; pointer-events: none; }
-.pcard .flap { background: linear-gradient(172deg, #ffffff 8%, #eef1f6 22%, #b9c1ce 40%); clip-path: polygon(0 0, 100% 0, 100% 0, 0 0);
-  transition: clip-path .2s ease-out; }
-.pcard .flap .rk { top: 3%; left: 9%; font-size: calc(var(--cw) * .32); }
-.pcard .flap .st { top: 23.5%; left: 10%; width: calc(var(--cw) * .18); height: calc(var(--cw) * .18); }
-.tv-seat.peek .pcard .cover { clip-path: polygon(0 0, 100% 0, 100% 68.57%, 0 58.57%); }
-.tv-seat.peek .pcard .lift { transform: translate(15.93%, 18.74%) rotate(15.9deg); }
-.tv-seat.peek .pcard .flap { clip-path: polygon(0 0, 100% 0, 100% 31.43%, 0 41.43%); }
+/* discreet mode: our cards lie face down, drawn in perspective, and a touch curls their near corner up, which
+   shows the index the way one looks at cards on a real table (the strips are built by bendCard) */
+.tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; perspective: calc(var(--u) * 78); }
+.tv-seat.me .tv-hole .pcard.facedown { background: none; box-shadow: none; overflow: visible; transform-style: preserve-3d; }
+.tv-seat.me .tv-hole .pcard.facedown:nth-child(1) { transform: rotateX(40deg) rotate(-7deg); }
+.tv-seat.me .tv-hole .pcard.facedown:nth-child(2) { transform: rotateX(40deg) translateZ(calc(var(--cw) * .08)) rotate(9deg);
+  margin-left: calc(var(--cw) * -.26 - var(--u) * .7); }
+.pcard .pb-frame, .pcard .pb-strip { position: absolute; transform-style: preserve-3d; }
+.pcard .pb-strip { transform-origin: 50% 0; transition: transform .38s cubic-bezier(.3, .9, .4, 1); }
+.pcard .pb-back, .pcard .pb-face { position: absolute; left: 0; right: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  transition: filter .38s; }
+.pcard .pb-face { transform: rotateX(180deg); }
+.pcard .pb-flip { position: absolute; inset: 0; transform: scaleY(-1); }
+.pcard .pb-pos, .pcard .cover, .pcard .pface { position: absolute; border-radius: calc(var(--cw) * .11); }
+.pcard .pface { background: linear-gradient(160deg, #ffffff, #e9edf3); transform: scaleX(-1); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+.pcard .pface .pb-idx { position: absolute; right: 7%; bottom: 3.5%; transform: rotate(180deg); display: grid; justify-items: center; }
+.pcard .pface .rk { position: static; font-size: calc(var(--cw) * .27); }
+.pcard .pface .st { position: static; width: calc(var(--cw) * .18); height: calc(var(--cw) * .18); margin-top: calc(var(--cw) * -.01); }
+.tv-seat.peek .pcard .pb-strip.curl { transform: rotateX(17.67deg); }
+.tv-seat.peek .pcard .pb-back { filter: brightness(var(--bb, 1)); }
+.tv-seat.peek .pcard .pb-face { filter: brightness(var(--fb, 1)); }
+@media (prefers-reduced-motion: reduce) { .pcard .pb-strip, .pcard .pb-back, .pcard .pb-face { transition: none; } }
 .tv-seat.me.folded .tv-hole { opacity: .45; filter: saturate(.3); }
 .tv-seat.me.acting .tv-plate { animation: myturn 1.4s ease-in-out infinite; }
 @keyframes myturn { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 calc(var(--u) * 4.5) rgba(77, 214, 255, .7); } }
