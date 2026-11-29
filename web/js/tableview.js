@@ -262,7 +262,12 @@ export class TableView {
           cardEl.style.setProperty('--fx', `${this.geo.cx - g.x}px`);
           cardEl.style.setProperty('--fy', `${this.geo.cy - g.y}px`);
         }
-        if (covered) cardEl.append(h('i', { class: 'cover' }), h('i', { class: 'curl' }));
+        if (covered) {
+          // Face down: the back, and the near end of the card, which bends up to show the index.
+          const flap = h('i', { class: 'flap' }, cardEl.querySelector('.rk'), cardEl.querySelector('.st'));
+          cardEl.classList.add('facedown');
+          cardEl.replaceChildren(h('i', { class: 'cover' }), h('i', { class: 'lift' }, flap));
+        }
         return cardEl;
       }));
     }
