@@ -105,10 +105,11 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv.portrait .tv-seat.me .tv-hole .pcard { --cw: calc(var(--u) * 10.5); }
 /* discreet mode: our cards lie face down, and a touch rolls their near corner back over the card, which shows
    the index the way one looks at cards on a real table (the strips are built by bendCard) */
-.tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; perspective: calc(var(--u) * 78); }
+.tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; perspective: calc(var(--u) * 78);
+  transform-style: preserve-3d; }   /* one 3D space for both cards: the rolled corner of the left one passes over the right one */
 .tv-seat.me .tv-hole .pcard.facedown { background: none; box-shadow: none; overflow: visible; transform-style: preserve-3d; }
 .tv-seat.me .tv-hole .pcard.facedown:nth-child(1) { transform: rotate(-7deg); }
-.tv-seat.me .tv-hole .pcard.facedown:nth-child(2) { transform: translateZ(calc(var(--cw) * .08)) rotate(9deg);
+.tv-seat.me .tv-hole .pcard.facedown:nth-child(2) { transform: translateZ(calc(var(--cw) * .015)) rotate(9deg);
   margin-left: calc(var(--cw) * -.26 - var(--u) * .7); }
 .pcard .pb-frame, .pcard .pb-strip { position: absolute; transform-style: preserve-3d; }
 .pcard .pb-strip { transform-origin: 50% 0; transition: transform .38s cubic-bezier(.3, .9, .4, 1); }
