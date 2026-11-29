@@ -68,6 +68,7 @@ export class TableView {
   destroy() {
     this.resizer.disconnect();
     cancelAnimationFrame(this.raf);
+    clearTimeout(this.peekTimer);
     this.el.remove();
   }
 
@@ -176,6 +177,11 @@ export class TableView {
         clock: h('div', { class: 'tv-clock num', hidden: true }),
         sig: {},
       };
+      // Discreet mode: touching our own face-down cards lifts their corner.
+      s.hole.addEventListener('pointerdown', (e) => { if (s.el.classList.contains('covered')) { e.preventDefault(); this._peek(i, true); } });
+      for (const type of ['pointerup', 'pointercancel', 'pointerleave']) s.hole.addEventListener(type, () => this._peek(i, false));
+      s.hole.addEventListener('click', (e) => { if (s.el.classList.contains('covered')) e.stopPropagation(); });
+      s.hole.addEventListener('contextmenu', (e) => { if (s.el.classList.contains('covered')) e.preventDefault(); });
       s.plate = h('div', { class: 'tv-plate' }, s.name, s.stack);
       this.el.insertBefore(s.el, this.dealer);
       this.el.insertBefore(s.bet, this.dealer);
@@ -222,17 +228,19 @@ export class TableView {
       s.av.style.setProperty('--hue', hue(p.name));
       s.av.replaceChildren(p.bot ? icon('bot') : p.name.slice(0, 1));
     }
-    const label = p.hint ? p.hint.split(',')[0] : p.name;
-    if (s.sig.label !== label) {
-      s.sig.label = label;
-      s.name.textContent = label;
-      s.name.classList.toggle('hint', !!p.hint);
-    }
+    // In discreet mode our cards lie face down until everybody may see them, and so does what names them.
+    const covered = !!(view.discreet && p.isMe && p.cards && !p.shown);
+    if (!covered || newHand) this._peek(i, false, true);
+    const peeking = covered && this.peek === i;
+    s.covered = covered;
+    s.hint = p.hint;
+    s.plain = p.name;
+    this._label(s, peeking);
     const acting = view.toAct === i;
     const winner = p.win > 0;
     el.className = ['tv-seat', p.isMe && 'me', p.inHand && p.folded && 'folded', acting && 'acting', winner && 'winner',
       (p.sittingOut || !p.inHand) && !p.isMe && 'idle', p.away && 'away', p.leaving && 'leaving', p.gone && 'gone', p.allIn && !p.folded && 'allin',
-      p.cards && p.cards[0] !== '??' && !p.isMe && 'shown'].filter(Boolean).join(' ');
+      p.cards && p.cards[0] !== '??' && !p.isMe && 'shown', covered && 'covered', peeking && 'peek'].filter(Boolean).join(' ');
 
     const stack = p.sittingOut && !p.inHand ? 'Sitting out' : p.stack === 0 && p.inHand && !winner ? 'All-in' : this.format(p.stack);
     if (s.sig.stack !== stack) { s.sig.stack = stack; s.stack.textContent = stack; }
@@ -240,11 +248,11 @@ export class TableView {
     // hole cards
     const best = p.best || [];
     const dimLosers = view.over && view.highlight;
-    const cardSig = p.cards ? p.cards.join('') + (p.folded ? 'f' : '') + (dimLosers ? `|${best.join('')}|${winner}` : '') : '';
+    const cardSig = p.cards ? p.cards.join('') + (p.folded ? 'f' : '') + (dimLosers ? `|${best.join('')}|${winner}` : '') + (covered ? '#' : '') : '';
     if (s.sig.cards !== cardSig || newHand) {
       const before = newHand ? '' : (s.sig.cards || '');
       s.sig.cards = cardSig;
-      const anim = !p.cards ? '' : !before ? 'deal' : (before.startsWith('??') && p.cards[0] !== '??') ? 'flip' : '';
+      const anim = !p.cards ? '' : !before ? 'deal' : ((before.startsWith('??') && p.cards[0] !== '??') || (before.endsWith('#') && !covered)) ? 'flip' : '';
       const g = this.geo && this.slotOf(i);
       s.hole.replaceChildren(...(p.cards || []).map((c, k) => {
         const hl = dimLosers && winner && best.includes(c);
@@ -254,6 +262,7 @@ export class TableView {
           cardEl.style.setProperty('--fx', `${this.geo.cx - g.x}px`);
           cardEl.style.setProperty('--fy', `${this.geo.cy - g.y}px`);
         }
+        if (covered) cardEl.append(h('i', { class: 'cover' }), h('i', { class: 'curl' }));
         return cardEl;
       }));
     }
@@ -278,6 +287,31 @@ export class TableView {
       s.bet.hidden = !bet;
       s.bet.replaceChildren(h('i', { class: 'chip-ico' }), bet);
       if (bet) { s.bet.classList.remove('pop'); void s.bet.offsetWidth; s.bet.classList.add('pop'); }
+    }
+  }
+
+  _label(s, peeking) {
+    const hint = s.hint && (!s.covered || peeking) ? s.hint.split(',')[0] : '';
+    const label = hint || s.plain;
+    if (s.sig.label === label) return;
+    s.sig.label = label;
+    s.name.textContent = label;
+    s.name.classList.toggle('hint', !!hint);
+  }
+
+  // The corner stays up while the cards are touched and a moment longer, so that a short tap is enough
+  // and the finger is out of the way.
+  _peek(seat, on, now) {
+    const s = this.seats[seat];
+    if (on) {
+      clearTimeout(this.peekTimer);
+      this.peek = seat;
+      s.el.classList.add('peek');
+      this._label(s, true);
+    } else if (this.peek === seat) {
+      clearTimeout(this.peekTimer);
+      const drop = () => { this.peek = null; s.el.classList.remove('peek'); this._label(s, false); };
+      if (now) drop(); else this.peekTimer = setTimeout(drop, 1200);
     }
   }
 

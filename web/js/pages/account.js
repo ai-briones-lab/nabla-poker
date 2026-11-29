@@ -16,6 +16,7 @@ function settingsBody(onChange) {
       toggle('sound', 'Sound effects'),
       toggle('fourColor', 'Four-colour deck', 'Blue diamonds and green clubs'),
       toggle('showBB', 'Show amounts in big blinds'),
+      toggle('discreet', 'Discreet mode', 'Your cards stay face down; touch them to lift a corner'),
       h('div', { class: 'switch', style: { cursor: 'default' } }, h('b', null, 'Table felt'),
         h('div', { class: 'felt-picker' }, FELTS.map(([key, color]) => h('button', {
           type: 'button', class: store.settings.felt === key ? 'on' : '', style: { background: color }, 'aria-label': key,

@@ -289,7 +289,7 @@ input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border: 0; bord
 .pcard.h, .pcard.d { color: #e0213f; }
 .four-color .pcard.d { color: #1f6feb; }
 .four-color .pcard.c { color: #12924a; }
-.pcard.back {
+.pcard.back, .pcard .cover {
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 5h18L12 21zM8.37 7.2h9.9L13.32 16z' fill='%23fff' fill-rule='evenodd'/%3E%3C/svg%3E") center 54% / 40% no-repeat,
     radial-gradient(circle at 50% 50%, #14174a 0 31%, rgba(255, 255, 255, .5) 32% 34%, transparent 35%),

@@ -119,6 +119,7 @@ export default function tablePage(root, { params, query }) {
       name: p.name, stack: p.stack, bet: p.bet || 0, cards: p.cards || null, folded: !!p.folded, allIn: !!p.all_in,
       sittingOut: p.sitting_out, away: p.away, leaving: p.leaving, bot: p.bot, inHand: p.in_hand, last: p.last, win: p.win || 0,
       handName: p.hand_name, best: p.best, equity: p.equity, isMe: p.seat === mySeat, gone: p.gone,
+      shown: !!p.hand_name || !!(hand && hand.runout && !p.folded),
       hint: p.seat === mySeat && hand && !hand.over && !p.folded ? st.me.hint : null,
     });
     const highlight = hand && hand.over ? seats.flatMap((p) => (p && p.win && p.best ? p.best : [])) : [];
@@ -128,7 +129,7 @@ export default function tablePage(root, { params, query }) {
       board: hand ? hand.board : [], pots: hand ? hand.pots : [], total: hand ? hand.total : 0,
       button: hand ? hand.button : null, toAct: hand ? hand.to_act : null, timer: st.timer, over: hand ? hand.over : false,
       highlight: highlight.length ? highlight : null,
-      canSit: mySeat == null, emptyLabel: 'Sit',
+      canSit: mySeat == null, emptyLabel: 'Sit', discreet: store.settings.discreet,
       message: hand ? '' : ready < 2 ? 'Waiting for players…' : 'Next hand starting…',
     };
   }

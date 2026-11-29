@@ -103,6 +103,15 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.me .tv-hole .pcard:nth-child(1) { transform: rotate(-4deg) translateY(2%); }
 .tv-seat.me .tv-hole .pcard:nth-child(2) { transform: rotate(4deg) translateY(2%); }
 .tv.portrait .tv-seat.me .tv-hole .pcard { --cw: calc(var(--u) * 10.5); }
+/* discreet mode: our cards lie face down and a touch lifts the corner that carries the index */
+.tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; }
+.tv-seat.covered .pcard .rk { top: 5%; left: 7%; font-size: calc(var(--cw) * .32); }
+.tv-seat.covered .pcard .st { top: 27%; left: 8%; width: calc(var(--cw) * .2); height: calc(var(--cw) * .2); }
+.pcard .cover, .pcard .curl { position: absolute; inset: 0; border-radius: inherit; transition: clip-path .16s ease-out; }
+.pcard .cover { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0); }
+.pcard .curl { background: linear-gradient(122deg, #23266f 38%, #a9abff 46%, #5a5ce0 52%); clip-path: polygon(0 0, 0 0, 0 0, 0 0); }
+.tv-seat.peek .pcard .cover { clip-path: polygon(70% 0, 100% 0, 100% 100%, 0 100%, 0 80%); }
+.tv-seat.peek .pcard .curl { clip-path: polygon(70% 0, 0 80%, 9% 84%, 79% 4%); }
 .tv-seat.me.folded .tv-hole { opacity: .45; filter: saturate(.3); }
 .tv-seat.me.acting .tv-plate { animation: myturn 1.4s ease-in-out infinite; }
 @keyframes myturn { 50% { box-shadow: 0 0 0 2px var(--accent), 0 0 calc(var(--u) * 4.5) rgba(77, 214, 255, .7); } }

@@ -7,7 +7,8 @@ The tokens are nabla dollars, written ∇ after the differential operator of phy
 - **Live tables** – 2 to 9 players, no-limit hold'em with side pots, turn timers, sit-out,
   re-buys, chat, optional bots, all-in run-outs with live equities.
 - **Made for phones** – the table lays itself out for portrait and landscape screens; it can be
-  installed to the home screen.
+  installed to the home screen. A discreet mode keeps your cards face down until you touch them,
+  for playing side by side.
 - **Hand history** – every hand is stored in [Open Hand History](https://hh-specs.handhistory.org/)
   format and can be replayed step by step or downloaded.
 - **Statistics** – VPIP, PFR, 3-bet, aggression, showdown numbers, winnings graph, results by
