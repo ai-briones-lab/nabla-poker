@@ -103,12 +103,12 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.me .tv-hole .pcard:nth-child(1) { transform: rotate(-4deg) translateY(2%); }
 .tv-seat.me .tv-hole .pcard:nth-child(2) { transform: rotate(4deg) translateY(2%); }
 .tv.portrait .tv-seat.me .tv-hole .pcard { --cw: calc(var(--u) * 10.5); }
-/* discreet mode: our cards lie face down, drawn in perspective, and a touch curls their near corner up, which
-   shows the index the way one looks at cards on a real table (the strips are built by bendCard) */
+/* discreet mode: our cards lie face down, and a touch rolls their near corner back over the card, which shows
+   the index the way one looks at cards on a real table (the strips are built by bendCard) */
 .tv-seat.covered .tv-hole { pointer-events: auto; cursor: pointer; touch-action: none; -webkit-touch-callout: none; perspective: calc(var(--u) * 78); }
 .tv-seat.me .tv-hole .pcard.facedown { background: none; box-shadow: none; overflow: visible; transform-style: preserve-3d; }
-.tv-seat.me .tv-hole .pcard.facedown:nth-child(1) { transform: rotateX(40deg) rotate(-7deg); }
-.tv-seat.me .tv-hole .pcard.facedown:nth-child(2) { transform: rotateX(40deg) translateZ(calc(var(--cw) * .08)) rotate(9deg);
+.tv-seat.me .tv-hole .pcard.facedown:nth-child(1) { transform: rotate(-7deg); }
+.tv-seat.me .tv-hole .pcard.facedown:nth-child(2) { transform: translateZ(calc(var(--cw) * .08)) rotate(9deg);
   margin-left: calc(var(--cw) * -.26 - var(--u) * .7); }
 .pcard .pb-frame, .pcard .pb-strip { position: absolute; transform-style: preserve-3d; }
 .pcard .pb-strip { transform-origin: 50% 0; transition: transform .38s cubic-bezier(.3, .9, .4, 1); }
@@ -121,7 +121,7 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .pcard .pface .pb-idx { position: absolute; right: 7%; bottom: 3.5%; transform: rotate(180deg); display: grid; justify-items: center; }
 .pcard .pface .rk { position: static; font-size: calc(var(--cw) * .27); }
 .pcard .pface .st { position: static; width: calc(var(--cw) * .18); height: calc(var(--cw) * .18); margin-top: calc(var(--cw) * -.01); }
-.tv-seat.peek .pcard .pb-strip.curl { transform: rotateX(17.67deg); }
+.tv-seat.peek .pcard .pb-strip.curl { transform: rotateX(var(--turn)); }
 .tv-seat.peek .pcard .pb-back { filter: brightness(var(--bb, 1)); }
 .tv-seat.peek .pcard .pb-face { filter: brightness(var(--fb, 1)); }
 @media (prefers-reduced-motion: reduce) { .pcard .pb-strip, .pcard .pb-back, .pcard .pb-face { transition: none; } }
@@ -198,6 +198,7 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .t-title b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-title span { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .t-top .btn { background: rgba(255, 255, 255, .06); border-color: transparent; position: relative; }
+.t-top .t-discreet.on { background: var(--accent); color: var(--accent-ink); }
 .t-top .badge { position: absolute; top: -3px; right: -3px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; background: var(--red);
   color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
 .t-offline { position: absolute; top: calc(56px + var(--safe-t)); left: 50%; transform: translateX(-50%); z-index: 40; }

@@ -31,6 +31,17 @@ export default function tablePage(root, { params, query }) {
 
   const title = h('div', { class: 't-title' });
   const chatBadge = h('span', { class: 'badge', hidden: true });
+  // One tap hides our cards from the neighbour: the same switch as "Discreet mode" in the settings.
+  const discreetBtn = h('button', { class: 'btn sm icon-only t-discreet', onclick: () => { store.set('discreet', !store.settings.discreet); drawDiscreet(); if (s) tv.setView(toView(s)); } });
+  function drawDiscreet() {
+    const on = store.settings.discreet;
+    discreetBtn.classList.toggle('on', on);
+    discreetBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    discreetBtn.setAttribute('aria-label', on ? 'Discreet mode is on: show my cards' : 'Discreet mode: hide my cards');
+    discreetBtn.title = on ? 'Discreet mode is on' : 'Discreet mode: hide my cards';
+    discreetBtn.replaceChildren(icon(on ? 'eyeoff' : 'eye'));
+  }
+  drawDiscreet();
   const offline = h('div', { class: 'toast error t-offline', hidden: true }, 'Reconnecting…');
   const stage = h('div', { style: { flex: '1', minHeight: '0', display: 'flex' } });
   const bar = h('div', { class: 'actionbar' });
@@ -49,6 +60,7 @@ export default function tablePage(root, { params, query }) {
     h('header', { class: 't-top' },
       h('a', { class: 'btn sm icon-only', href: '#/', 'aria-label': 'Back to the lobby' }, icon('back')),
       title,
+      discreetBtn,
       h('button', { class: 'btn sm icon-only', onclick: () => togglePanel(), 'aria-label': 'Chat' }, icon('chat'), chatBadge),
       h('button', { class: 'btn sm icon-only', onclick: (e) => tableMenu(e.currentTarget), 'aria-label': 'Table menu' }, icon('menu'))),
     offline,
@@ -381,7 +393,7 @@ export default function tablePage(root, { params, query }) {
       seat && { label: 'Top up', icon: 'coins', onClick: topUpDialog },
       s.allow_bots && seat && s.seats.some((p) => !p) && { label: 'Invite a bot', icon: 'bot', onClick: addBot },
       { label: 'Copy invite link', icon: 'users', onClick: () => navigator.clipboard.writeText(location.href.split('?')[0]).then(() => toast('Link copied', 'ok'), () => toast(location.href)) },
-      { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(() => { tv.setView(toView(s)); drawBar(); }) },
+      { label: 'Settings', icon: 'gear', onClick: () => settingsDialog(() => { tv.setView(toView(s)); drawBar(); drawDiscreet(); }) },
       'sep',
       seat && liveInHand(seat) && { label: seat.leaving ? 'Stay at the table' : 'Leave after this hand', icon: seat.leaving ? 'back' : 'clock', onClick: () => send({ a: 'stand', after_hand: !seat.leaving }) },
       seat && { label: liveInHand(seat) ? 'Leave now' : 'Leave the table', icon: 'logout', danger: true, onClick: leave },
