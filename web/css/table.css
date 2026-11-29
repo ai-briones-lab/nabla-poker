@@ -125,6 +125,11 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-seat.peek .pcard .pb-strip.curl { transform: rotateX(var(--turn)); }
 .tv-seat.peek .pcard .pb-back { filter: brightness(var(--bb, 1)); }
 .tv-seat.peek .pcard .pb-face { filter: brightness(var(--fb, 1)); }
+/* folded: dim the pieces themselves; dimming the whole hand would flatten it and put the left corner under the right card */
+.tv-seat.me.folded.covered .tv-hole { opacity: 1; filter: none; }
+.tv-seat.folded.covered .pcard .pb-back, .tv-seat.folded.covered .pcard .pb-face { filter: brightness(.55) saturate(.35); }
+.tv-seat.folded.covered.peek .pcard .pb-back { filter: brightness(calc(var(--bb, 1) * .55)) saturate(.35); }
+.tv-seat.folded.covered.peek .pcard .pb-face { filter: brightness(calc(var(--fb, 1) * .55)) saturate(.35); }
 @media (prefers-reduced-motion: reduce) { .pcard .pb-strip, .pcard .pb-back, .pcard .pb-face { transition: none; } }
 .tv-seat.me.folded .tv-hole { opacity: .45; filter: saturate(.3); }
 .tv-seat.me.acting .tv-plate { animation: myturn 1.4s ease-in-out infinite; }
