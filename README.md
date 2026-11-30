@@ -26,7 +26,7 @@ Play money only. No rake, no ads, no trackers, no external requests.
 Requires Python 3.10+.
 
 ```bash
-git clone <this repository> open-poker && cd open-poker
+git clone https://github.com/briones-lab/nabla-poker.git && cd nabla-poker
 ./install.sh            # virtualenv, dependencies, optional systemd user service
 ./run-openpoker.sh      # http://127.0.0.1:5187
 ```
