@@ -19,6 +19,7 @@ log = logging.getLogger("claude_player")
 
 SAFETY_MARGIN = 4.0     # seconds of the turn clock kept for the network and the fallback
 EARLIER_HANDS = 12
+CHAT_PAUSE = 1.0         # wait this long for more lines before answering the chat
 
 
 def pick_table(tables: list[dict], me: str) -> dict | None:
@@ -49,11 +50,13 @@ def buy_in(table: dict, bankroll: int, big_blinds: int = 100) -> int:
 
 class Player:
     def __init__(self, url: str, username: str, password: str, brain: Brain, alone_grace: float = 30.0,
-                 idle_retry: float = 30.0):
+                 idle_retry: float = 30.0, company_grace: float = 600.0):
         self.url = url.rstrip("/")
         self.ws_url = self.url.replace("http", "ws", 1)
         self.username, self.password, self.brain = username, password, brain
         self.alone_grace = alone_grace
+        self.company_grace = company_grace      # the same with somebody sitting out, who may want to talk
+        self.dismissed: dict[int, set[str]] = {}  # by table id: the players who asked us to leave
         self.idle_retry = idle_retry            # how long to stay away from a table where nobody plays
         self.idle_until: dict[int, float] = {}  # by table id; the lobby does not say who sits out
         self.jar = http.cookiejar.CookieJar()
@@ -94,6 +97,13 @@ class Player:
 
     # ------------------------------------------------------------------ lobby
 
+    def unwelcome(self, table: dict) -> bool:
+        """Whether somebody who asked us to leave this table is still there."""
+        if self.dismissed.get(table["id"], set()) & {p["name"] for p in table["players"]}:
+            return True
+        self.dismissed.pop(table["id"], None)
+        return False
+
     async def find_table(self) -> int:
         async with websockets.connect(self.ws_url + "/ws/lobby") as ws:
             tables: list[dict] = []
@@ -104,7 +114,8 @@ class Player:
                 except asyncio.TimeoutError:
                     pass  # look again: a refill may be available, or an idle table active again
                 now = time.monotonic()
-                table = pick_table([t for t in tables if self.idle_until.get(t["id"], 0) <= now], self.username)
+                table = pick_table([t for t in tables if self.idle_until.get(t["id"], 0) <= now
+                                    and not self.unwelcome(t)], self.username)
                 if not table:
                     continue
                 seated = any(p["name"] == self.username for p in table["players"])
@@ -125,8 +136,9 @@ class Player:
                         return
             finally:
                 ticker.cancel()
-                if session.thinking:
-                    session.thinking.cancel()
+                for task in (session.thinking, session.talking):
+                    if task:
+                        task.cancel()
 
     async def run(self) -> None:
         while True:
@@ -147,14 +159,17 @@ class TableSession:
         self.hand_no: int | None = None
         self.my_cards = ""
         self.earlier: deque[str] = deque(maxlen=EARLIER_HANDS)
-        self.chat: deque[str] = deque(maxlen=8)
+        self.chat: deque[str] = deque(maxlen=20)
+        self.unanswered: list[dict] = []    # chat messages from the others
+        self.last_chat = 0.0
         self.thinking: asyncio.Task | None = None
+        self.talking: asyncio.Task | None = None
         self.decided = None            # the turn we already answered
         self.awaiting_ack = False
         self.sat = False
         self.rebuying = False
         self.alone_since: float | None = None
-        self.last_sit_in = 0.0
+        self.last_toggle = 0.0
 
     async def send(self, **message) -> None:
         await self.ws.send(json.dumps(message))
@@ -184,8 +199,10 @@ class TableSession:
             return True
         if kind == "chat":
             if not m.get("system"):
-                who = "you" if m.get("name") == self.player.username else m.get("name")
-                self.chat.append(f"{who}: {m['text']}")
+                if m.get("name") == self.player.username:
+                    self.chat.append(f"you: {m['text']}")
+                else:
+                    self.hear(m)
             return False
         if kind == "error":
             log.warning("server said: %s", m["msg"])
@@ -229,7 +246,7 @@ class TableSession:
         return True
 
     async def housekeeping(self) -> None:
-        """Rebuy when broke, sit back in, and leave once no human is playing."""
+        """Rebuy when broke, sit out while no human is playing, and leave when that lasts."""
         s, mine = self.state, self.my_seat()
         if not mine:
             return
@@ -239,17 +256,21 @@ class TableSession:
             self.alone_since = None
         else:
             self.alone_since = self.alone_since or time.monotonic()
-            if between_hands and time.monotonic() - self.alone_since > self.player.alone_grace:
+            company = any(x and not x["bot"] and not x["gone"] and x["uid"] != mine["uid"] for x in s["seats"])
+            grace = self.player.company_grace if company else self.player.alone_grace
+            if between_hands and time.monotonic() - max(self.alone_since, self.last_chat) > grace:
                 log.info("nobody left to play with, standing up")
                 self.alone_since = None
                 await self.send(a="stand")
                 return
+            if not mine["sitting_out"]:
+                await self.toggle_sitting_out(True)
+            return
 
         if mine["stack"] > 0:
             self.rebuying = False
-            if mine["sitting_out"] and time.monotonic() - self.last_sit_in > 5:
-                self.last_sit_in = time.monotonic()
-                await self.send(a="sitout", value=False)
+            if mine["sitting_out"]:
+                await self.toggle_sitting_out(False)
         elif between_hands and not self.rebuying and not s["me"].get("pending_topup"):
             self.rebuying = True
             amount = buy_in(s, await self.player.bankroll())
@@ -259,6 +280,42 @@ class TableSession:
             else:
                 log.info("busted and out of chips, standing up")
                 await self.send(a="stand")
+
+    async def toggle_sitting_out(self, value: bool) -> None:
+        if time.monotonic() - self.last_toggle > 2:  # else at the next state or ping
+            self.last_toggle = time.monotonic()
+            await self.send(a="sitout", value=value)
+
+    # ------------------------------------------------------------------ talking
+
+    def hear(self, m: dict) -> None:
+        self.unanswered.append(m)
+        self.last_chat = time.monotonic()
+        if self.state and self.my_seat() and not (self.talking and not self.talking.done()):
+            self.talking = asyncio.create_task(self.talk())
+
+    async def talk(self) -> None:
+        """Answer the chat, one model call at a time however fast people write."""
+        while self.unanswered:
+            await asyncio.sleep(CHAT_PAUSE)
+            heard, self.unanswered = self.unanswered, []
+            askers = {m["name"] for m in heard if m.get("seat") is not None}
+            new = [f"{m['name']}{'' if m['name'] in askers else ' (watching, not a player)'}: {m['text']}"
+                   for m in heard]
+            before = list(self.chat)
+            self.chat.extend(new)
+            try:
+                say, leave = await self.player.brain.converse(
+                    self.state, list(self.hand_log), list(self.earlier), before, new[-10:])
+            except Exception as exc:
+                log.warning("could not answer the chat (%r)", exc)
+                continue
+            if say:
+                await self.send(a="chat", text=say)
+            if leave and askers:
+                log.info("asked to leave, standing up after the hand")
+                self.player.dismissed[self.state["id"]] = askers
+                await self.send(a="stand", after_hand=True)
 
     # ------------------------------------------------------------------ the hand as text
 
