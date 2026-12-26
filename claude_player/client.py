@@ -35,6 +35,12 @@ def pick_table(tables: list[dict], me: str) -> dict | None:
     return best[1] if best else None
 
 
+def active_humans(seats: list[dict | None], my_uid: int | None) -> list[dict]:
+    """The other people really playing: seated and dealt in, or still holding cards in this hand."""
+    return [s for s in seats if s and not s["bot"] and not s["gone"] and s["uid"] != my_uid
+            and (not s["sitting_out"] or (s["in_hand"] and not s.get("folded")))]
+
+
 def buy_in(table: dict, bankroll: int, big_blinds: int = 100) -> int:
     """How much to bring: 100 big blinds when the table and the bankroll allow it; 0 if we cannot sit."""
     amount = min(max(table["min_buy_in"], big_blinds * table["bb"]), table["max_buy_in"], bankroll)
@@ -42,11 +48,14 @@ def buy_in(table: dict, bankroll: int, big_blinds: int = 100) -> int:
 
 
 class Player:
-    def __init__(self, url: str, username: str, password: str, brain: Brain, alone_grace: float = 30.0):
+    def __init__(self, url: str, username: str, password: str, brain: Brain, alone_grace: float = 30.0,
+                 idle_retry: float = 30.0):
         self.url = url.rstrip("/")
         self.ws_url = self.url.replace("http", "ws", 1)
         self.username, self.password, self.brain = username, password, brain
         self.alone_grace = alone_grace
+        self.idle_retry = idle_retry            # how long to stay away from a table where nobody plays
+        self.idle_until: dict[int, float] = {}  # by table id; the lobby does not say who sits out
         self.jar = http.cookiejar.CookieJar()
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
@@ -90,11 +99,12 @@ class Player:
             tables: list[dict] = []
             while True:
                 try:
-                    message = json.loads(await asyncio.wait_for(ws.recv(), 60))
+                    message = json.loads(await asyncio.wait_for(ws.recv(), self.idle_retry))
                     tables = message.get("tables", tables)
                 except asyncio.TimeoutError:
-                    pass  # look again: a refill may have become available
-                table = pick_table(tables, self.username)
+                    pass  # look again: a refill may be available, or an idle table active again
+                now = time.monotonic()
+                table = pick_table([t for t in tables if self.idle_until.get(t["id"], 0) <= now], self.username)
                 if not table:
                     continue
                 seated = any(p["name"] == self.username for p in table["players"])
@@ -195,8 +205,12 @@ class TableSession:
             self.chat.extend(f"{c.get('name')}: {c['text']}" for c in m.get("chat", [])[-4:] if not c.get("system"))
             if self.state["me"] is None:
                 raise RuntimeError("the session is not logged in")
-            if not self.my_seat() and not await self.sit_down():
-                return True
+            if not self.my_seat():
+                if not active_humans(self.state["seats"], None):
+                    self.player.idle_until[self.state["id"]] = time.monotonic() + self.player.idle_retry
+                    return True
+                if not await self.sit_down():
+                    return True
         if m.get("ev"):
             self.record(m["ev"])
         await self.housekeeping()
@@ -215,14 +229,13 @@ class TableSession:
         return True
 
     async def housekeeping(self) -> None:
-        """Rebuy when broke, sit back in, and leave once no human is left to play with."""
+        """Rebuy when broke, sit back in, and leave once no human is playing."""
         s, mine = self.state, self.my_seat()
         if not mine:
             return
         hand = s["hand"]
         between_hands = hand is None or hand["over"] or not mine["in_hand"] or mine.get("folded")
-        humans = [x for x in s["seats"] if x and not x["bot"] and not x["gone"] and x["uid"] != mine["uid"]]
-        if humans:
+        if active_humans(s["seats"], mine["uid"]):
             self.alone_since = None
         else:
             self.alone_since = self.alone_since or time.monotonic()

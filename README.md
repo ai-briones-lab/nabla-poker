@@ -80,8 +80,8 @@ To add a study library, convert any collection of OHH hands:
 `claude_player/` lets Claude sit at the tables as an ordinary user. It is a separate program that
 talks to the site over the same HTTP and websocket API as the browser: it sees its own cards, has
 the same turn clock, and can run on any machine with internet access (the poker server itself
-needs none). It watches the lobby, joins a table where a human is seated, and leaves when the
-last human does.
+needs none). It watches the lobby, joins a table where a human is playing, and leaves when the last
+human leaves or sits out. The model is only asked when it is Claude's turn, never while waiting.
 
 ```bash
 .venv/bin/pip install -r requirements.txt -r requirements-player.txt

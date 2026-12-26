@@ -10,7 +10,7 @@ import uvicorn
 import websockets
 
 from claude_player.brain import Brain, Budget, describe, make_legal
-from claude_player.client import Player, buy_in, pick_table
+from claude_player.client import Player, active_humans, buy_in, pick_table
 
 LEGAL_FACING_BET = {"to_call": 60, "can_check": False, "can_raise": True, "min_to": 120, "max_to": 900,
                     "is_bet": False}
@@ -42,6 +42,16 @@ def test_pick_table_follows_the_humans():
     assert pick_table([table(1, ["Ann"]), table(2, ["Ann", "Bob"])], "Claude")["id"] == 2
     assert pick_table([table(1, ["Ann", "Bob"], max_seats=2), table(2, ["Cy"])], "Claude")["id"] == 2
     assert pick_table([table(1, ["Ann", "Bob"]), table(2, ["Cy", "Claude"])], "Claude")["id"] == 2
+
+
+def test_people_sitting_out_do_not_count_as_playing():
+    def seat(uid, **changes):
+        return {"uid": uid, "bot": False, "gone": False, "sitting_out": False, "in_hand": False, **changes}
+
+    assert [s["uid"] for s in active_humans([seat(1), None, seat(2), seat(3, bot=True)], 1)] == [2]
+    assert not active_humans([seat(1), seat(2, sitting_out=True), seat(4, gone=True)], 1)
+    assert active_humans([seat(2, sitting_out=True, in_hand=True)], 1)
+    assert not active_humans([seat(2, sitting_out=True, in_hand=True, folded=True)], 1)
 
 
 def test_buy_in_is_100_big_blinds_within_limits():
@@ -177,3 +187,42 @@ def test_claude_joins_a_human_plays_and_leaves(live_server, tmp_path):
     assert "Your cards:" in fake.requests[0]["messages"][0]["content"]
     me = httpx.post(live_server + "/api/login", json={"username": "Claude", "password": "secret1"}).json()["user"]
     assert me["on_tables"] == 0  # the stack came back to the bankroll
+
+
+def test_claude_leaves_a_human_who_sits_out_and_returns_with_them(live_server, tmp_path):
+    def register(name):
+        r = httpx.post(live_server + "/api/register", json={"username": name, "password": "secret1"})
+        return f"op_session={r.cookies['op_session']}"
+
+    register("Claude")
+    ann_cookie = register("Ann")
+    player = Player(live_server, "Claude", "secret1",
+                    Brain(Budget(tmp_path / "s.json", 10), client=FakeAnthropic()),
+                    alone_grace=0.2, idle_retry=8)
+
+    async def scenario():
+        claude = asyncio.create_task(player.run())
+        events = []
+        async with websockets.connect(live_server.replace("http", "ws") + "/ws/table/3",
+                                      additional_headers={"Cookie": ann_cookie}) as ws:
+            await ws.send(json.dumps({"a": "sit", "seat": 0, "buy_in": 2000}))
+            async with asyncio.timeout(60):
+                async for raw in ws:
+                    m = json.loads(raw)
+                    if m["t"] == "chat" and m.get("system") and m["text"].startswith("Claude "):
+                        events.append(m["text"].split()[1])
+                        if events == ["joined"]:
+                            await ws.send(json.dumps({"a": "sitout", "value": True}))
+                        elif events == ["joined", "left"]:
+                            await asyncio.sleep(2)  # Claude looks in, sees nobody playing and stays away
+                            assert player.idle_until
+                            await ws.send(json.dumps({"a": "sitout", "value": False}))
+                        else:
+                            break
+                    elif m["t"] == "state" and m["s"]["me"]["legal"]:
+                        legal = m["s"]["me"]["legal"]
+                        await ws.send(json.dumps({"a": "act", "action": "check" if legal["can_check"] else "fold"}))
+        claude.cancel()
+        return events
+
+    assert asyncio.run(scenario()) == ["joined", "left", "joined"]
