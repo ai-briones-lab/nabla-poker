@@ -255,6 +255,7 @@ def test_claude_talks_to_a_human_sitting_out_and_leaves_when_asked(live_server, 
                     claude_seat = next((x for x in s["seats"] if x and x["name"] == "Claude"), None)
                     if steps == ["joined"] and claude_seat and claude_seat["sitting_out"]:
                         steps.append("sits out")
+                        await asyncio.sleep(6)  # far beyond alone_grace, and past a housekeeping round
                         await send(a="chat", text="hi Claude")
                     if s["me"]["legal"]:
                         if steps[-1] == "Hello Ann" and asked_in is None:

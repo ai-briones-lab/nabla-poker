@@ -50,12 +50,11 @@ def buy_in(table: dict, bankroll: int, big_blinds: int = 100) -> int:
 
 class Player:
     def __init__(self, url: str, username: str, password: str, brain: Brain, alone_grace: float = 30.0,
-                 idle_retry: float = 30.0, company_grace: float = 600.0):
+                 idle_retry: float = 30.0):
         self.url = url.rstrip("/")
         self.ws_url = self.url.replace("http", "ws", 1)
         self.username, self.password, self.brain = username, password, brain
         self.alone_grace = alone_grace
-        self.company_grace = company_grace      # the same with somebody sitting out, who may want to talk
         self.dismissed: dict[int, set[str]] = {}  # by table id: the players who asked us to leave
         self.idle_retry = idle_retry            # how long to stay away from a table where nobody plays
         self.idle_until: dict[int, float] = {}  # by table id; the lobby does not say who sits out
@@ -246,23 +245,22 @@ class TableSession:
         return True
 
     async def housekeeping(self) -> None:
-        """Rebuy when broke, sit out while no human is playing, and leave when that lasts."""
+        """Rebuy when broke, sit out while no human is playing, and leave once none is at the table."""
         s, mine = self.state, self.my_seat()
         if not mine:
             return
         hand = s["hand"]
         between_hands = hand is None or hand["over"] or not mine["in_hand"] or mine.get("folded")
-        if active_humans(s["seats"], mine["uid"]):
-            self.alone_since = None
+        if any(x and not x["bot"] and not x["gone"] and x["uid"] != mine["uid"] for x in s["seats"]):
+            self.alone_since = None  # also with somebody sitting out, who may want to talk
         else:
             self.alone_since = self.alone_since or time.monotonic()
-            company = any(x and not x["bot"] and not x["gone"] and x["uid"] != mine["uid"] for x in s["seats"])
-            grace = self.player.company_grace if company else self.player.alone_grace
-            if between_hands and time.monotonic() - max(self.alone_since, self.last_chat) > grace:
+            if between_hands and time.monotonic() - max(self.alone_since, self.last_chat) > self.player.alone_grace:
                 log.info("nobody left to play with, standing up")
                 self.alone_since = None
                 await self.send(a="stand")
                 return
+        if not active_humans(s["seats"], mine["uid"]):
             if not mine["sitting_out"]:
                 await self.toggle_sitting_out(True)
             return
