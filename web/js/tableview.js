@@ -39,6 +39,39 @@ function evenParams(count, rx, ry, n) {
   return out;
 }
 
+// Boxes are given by their centre, in px from the centre of the table.
+const box = (x, y, w, h, weight = 1) => ({ x, y, w, h, weight });
+const overlap = (a, b) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y)) * b.weight;
+const hiddenBy = (a, boxes) => boxes.reduce((sum, b) => sum + overlap(a, b), 0);
+
+// Moves to try for a bet that covers something, in units of --u, the shortest first.
+const NUDGES = [];
+for (let x = -13; x <= 13; x++) for (let y = -10; y <= 10; y++) NUDGES.push([x, y, Math.hypot(x, y)]);
+NUDGES.sort((a, b) => a[2] - b[2]);
+
+// What a player takes up around the seat's position: tag, avatar, face-down cards and name plate
+// (for the hero: tag, cards and plate). Follows the sizes in table.css, where small text stops
+// shrinking with the table. Weight 2: would hide the figures of the bet or of the stack.
+function seatBoxes([x, y], hero, u, portrait) {
+  const tagH = 1.7 * Math.max(10, 1.3 * u), tagW = 4.6 * Math.max(10, 1.3 * u);
+  if (hero) {
+    const cardsH = (portrait ? 10.5 : 9.6) * 1.4 * u - 2.2 * u;
+    const plateH = 1.5 * u + 1.25 * Math.max(11, 1.5 * u) + 1.2 * Math.max(14, 2.1 * u);
+    const top = y - (cardsH + plateH) / 2;
+    return [box(x, y, 21.6 * u, cardsH + plateH, 2), box(x, top - 0.4 * u - tagH / 2, tagW, tagH, 2)];
+  }
+  const stackFont = Math.max(11.5, 1.65 * u);
+  const plateH = 1.05 * u + 1.25 * Math.max(10, 1.4 * u) + 1.2 * stackFont;
+  const plateW = Math.min(13 * u, Math.max(10.5 * u, 2.2 * u + 4.2 * stackFont));
+  const top = y - (5.7 * u + plateH) / 2;
+  return [
+    box(x, top + 3.7 * u, 7.4 * u, 7.4 * u),
+    box(x, top + 5.7 * u + plateH / 2, plateW, plateH, 2),
+    box(x, top - 2.6 * u + tagH / 2, tagW, tagH),
+    box(x + (x > 1 ? -4 : 4) * u, top + 1.8 * u, 5.7 * u, 5.4 * u, 0.3),
+  ];
+}
+
 export class TableView {
   constructor(root, { onSeat, format } = {}) {
     this.onSeat = onSeat || (() => {});
@@ -47,6 +80,7 @@ export class TableView {
     this.seats = [];
     this.board = [];
     this.geo = null;
+    this.sidePots = 0;
 
     this.felt = h('div', { class: 'tv-felt' }, h('div', { class: 'tv-felt-in' }, h('div', { class: 'tv-mark' }, icon('logo'), h('span', null, 'NABLA POKER'))));
     this.potEl = h('div', { class: 'tv-pot num', hidden: true });
@@ -103,33 +137,77 @@ export class TableView {
     const inset = portrait ? 9.3 * u : 12 * u;
     const boardH = (portrait ? 7.25 : 8.6) * u * 1.4;
     const seatsXY = ts.map((t) => superellipse(t, rx, ry, n));
-    // On a narrow table the board is as wide as the felt, so slide it to the height where it is
-    // furthest from the players sitting on the long sides.
+    const bets = ts.map((t, k) => {
+      const [bx, by] = superellipse(t, rx - inset, ry - inset * (portrait ? 1.25 : 0.92), n);
+      return [bx, k === 0 ? by - (portrait ? 6.6 : 4.2) * u : by];   // clear the hero's cards
+    });
+    // On a phone the middle is too small for the usual places: the pot goes below the board, which leaves
+    // the space above it to the bets of the players at the top, the board slides to the height where
+    // everything fits best, and a bet that would cover something moves aside.
+    const tight = portrait || u < 6.5;
     let boardY = -1.8 * u;
-    if (portrait) {
+    if (tight) {
+      const players = seatsXY.flatMap((p, k) => seatBoxes(p, k === 0, u, portrait));
       const sides = seatsXY.filter(([sx]) => Math.abs(sx) > fw * 0.3).map(([, sy]) => sy);
-      let best = -1;
-      for (let y = -11; y <= 6; y += 0.5) {
-        const gap = Math.min(99, ...sides.map((sy) => Math.abs(sy - y * u) / u)) - Math.abs(y + 2) * 0.15;
-        if (gap > best) { best = gap; boardY = y * u; }
+      const table = { u, fw, boardH, portrait, players, bets, seatsXY };
+      let best = Infinity, places = bets;
+      for (let y = -11; y <= 6; y++) {
+        const fit = this._fitBets(y * u, table);
+        // furthest from the players on the long sides, and close to the middle
+        const gap = Math.min(20, ...sides.map((sy) => Math.abs(sy - y * u) / u)) - Math.abs(y + 2) * 0.15;
+        const cost = fit.cost - gap * 0.01;
+        if (cost < best) { best = cost; boardY = y * u; places = fit.places; }
       }
+      // side pots come up during a hand: the bets make room for them, the board stays where it is
+      if (this.sidePots) places = this._fitBets(boardY, table, this.sidePots).places;
+      places.forEach((p, k) => { bets[k] = p; });
     }
     const slots = ts.map((t, k) => {
       const [sx, sy] = seatsXY[k];
-      let [bx, by] = superellipse(t, rx - inset, ry - inset * (portrait ? 1.25 : 0.92), n);
-      if (k === 0) by -= (portrait ? 6.6 : 4.2) * u;   // clear the hero's cards
-      if (portrait && Math.abs(by - boardY) < boardH / 2 + 2.6 * u && Math.abs(bx) > fw * 0.2) {
-        by = boardY + Math.sign(by - boardY || 1) * (boardH / 2 + 2.6 * u);
-      }
+      const [bx, by] = bets[k];
       // dealer button: beside the name plate, on the side facing the middle of the table
       const inward = sx > 1 ? -1 : 1;
       const dx = k === 0 ? -(portrait ? 12.8 : 12.2) * u : inward * 8.5 * u;
       const dy = k === 0 ? 0.5 * u : 3.7 * u;
       return { x: cx + sx, y: cy + sy, bx: cx + bx, by: cy + by, dx: cx + sx + dx, dy: cy + sy + dy, side: sx < -1 ? 'l' : sx > 1 ? 'r' : 'c', top: sy < 0 };
     });
-    this.geo = { cx, cy, u, portrait, slots, potX: cx, potY: cy + boardY - boardH / 2 - 3.2 * u };
+    this.geo = { cx, cy, u, portrait, slots, potX: cx, potY: cy + boardY + (boardH / 2 + 3.2 * u) * (tight ? 1 : -1) };
+    this.el.classList.toggle('tight', tight);
     Object.assign(this.center.style, { left: `${cx}px`, top: `${cy + boardY}px` });
     this._place();
+  }
+
+  // Places the bets around a board at height `boardY`. The cost counts what is still covered, in bets.
+  _fitBets(boardY, { u, fw, boardH, portrait, players, bets, seatsXY }, sidePots = 0) {
+    const betFont = Math.max(11.5, 1.6 * u), potFont = Math.max(13, 2 * u);
+    const w = 6.5 * betFont, h = 1.9 * betFont, potH = 1.5 * potFont + 1.1 * u;
+    const board = box(0, boardY, (portrait ? 38.5 : 45.8) * u, boardH);
+    const pot = box(0, boardY + boardH / 2 + 1.1 * u + potH / 2, 7.2 * potFont, potH);
+    const taken = [...players, board, pot];
+    if (sidePots) {
+      const sideFont = Math.max(10, 1.35 * u), sideH = 2 * sideFont;
+      taken.push(box(0, pot.y + potH / 2 + 0.6 * u + sideH / 2, sidePots * 8.5 * sideFont, sideH));
+    }
+    let cost = (hiddenBy(board, players) + hiddenBy(pot, players)) / (w * h);
+    const places = [];
+    // the bets in the middle have the least choice
+    const order = bets.map((_, k) => k).sort((a, b) => Math.abs(bets[a][0]) - Math.abs(bets[b][0]));
+    for (const k of order) {
+      let best = Infinity, place = null, left = 0;
+      for (const [dx, dy, far] of NUDGES) {
+        if (far * 0.03 >= best) break;
+        const bet = box(bets[k][0] + dx * u, bets[k][1] + dy * u, w, h);
+        // on the felt, and nearer to its own player than to any other
+        const near = ([x, y]) => Math.hypot(bet.x - x, bet.y - y);
+        if (far && (Math.abs(bet.x) + w / 2 > fw / 2 || seatsXY.some((p, i) => i !== k && near(p) < near(seatsXY[k])))) continue;
+        const over = hiddenBy(bet, taken) / (w * h);
+        if (over + far * 0.03 < best) { best = over + far * 0.03; place = bet; left = over; }
+      }
+      places[k] = [place.x, place.y];
+      taken.push(place);
+      cost += left + (best - left) * 0.3;
+    }
+    return { cost, places };
   }
 
   slotOf(seat) {
@@ -201,6 +279,8 @@ export class TableView {
     view.seats.forEach((p, i) => this._seat(this.seats[i], p, i, view, ev, newHand));
     this._board(view, newHand);
     this._pot(view, prev);
+    const sidePots = view.pots && view.pots.length > 1 ? view.pots.length : 0;
+    if (sidePots !== this.sidePots) { this.sidePots = sidePots; this.layout(); }
     this._place();
     this.timer = view.timer ? { seat: view.timer.seat, end: performance.now() + view.timer.remaining, total: view.timer.total } : null;
     if (ev) this._effects(ev, prev, view);

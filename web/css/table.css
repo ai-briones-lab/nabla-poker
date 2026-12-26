@@ -46,6 +46,8 @@ main.page.page-table, main.page.page-replayer { position: fixed; inset: 0; displ
 .tv-pot.bump { animation: bump .3s ease-out; }
 @keyframes bump { 40% { transform: scale(1.12); } }
 .tv-side { position: absolute; top: calc(100% + var(--u) * 1.1); display: flex; gap: calc(var(--u) * .8); white-space: nowrap; }
+.tv.tight .tv-pot { bottom: auto; top: calc(100% + var(--u) * 1.1); }
+.tv.tight .tv-side { top: calc(100% + var(--u) * 2.8 + max(13px, var(--u) * 2) * 1.5); }
 .tv-side span { display: inline-flex; align-items: center; gap: .4em; padding: .25em .7em; border-radius: 999px; background: rgba(0, 0, 0, .35);
   font-size: max(10px, calc(var(--u) * 1.35)); font-weight: 700; color: rgba(255, 255, 255, .85); }
 .tv-side .chip-ico { width: 1em; height: 1em; }
